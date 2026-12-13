@@ -7,22 +7,13 @@ import { detectResets, resetStatus, type DetectedReset } from "./pricing/market-
 import { detectBait } from "./pricing/reset";
 import { decodeState, encodeState, estimateListings, estimateSales, toCompact } from "./pricing/sales";
 import { REFERENCE_ITEMS } from "./reference-items";
+import { chunks, must } from "./db";
+
+export { chunks, must };
 
 const CHUNK = 1000;
 const MAX_NEW_ITEMS_PER_RUN = 3000;
 const MAX_ICONS_PER_RUN = 2000;
-
-export function chunks<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
-}
-
-export async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw new Error(error.message);
-  return data;
-}
 
 export async function logError(db: SupabaseClient, houseId: number | null, stage: string, err: unknown) {
   const message = err instanceof Error ? err.message : String(err);

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { parseSavedVariables } from "./lua-saved";
+import { must } from "./db";
 
 /**
  * Datos del jugador a partir del archivo de AHledger (addon de terceros: solo se leen tus datos
@@ -115,12 +116,6 @@ export function readAhledgerFile(text: string): PlayerData {
   const vars = parseSavedVariables(text);
   if (!vars.AHledgerDB) throw new Error("El archivo no contiene AHledgerDB: ¿es AHledger.lua de SavedVariables?");
   return extractPlayerData(vars.AHledgerDB);
-}
-
-async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw new Error(error.message);
-  return data;
 }
 
 /**

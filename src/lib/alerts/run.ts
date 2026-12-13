@@ -29,14 +29,9 @@ import {
   type DealCandidate,
   type LevelingCandidate,
 } from "./rules";
+import { must } from "../db";
 
 export const PUBLIC_URL = process.env.PUBLIC_URL ?? "https://forever-ah-analyzer.vercel.app";
-
-async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw new Error(error.message);
-  return data;
-}
 
 export async function alertConfig(db: SupabaseClient): Promise<{ settings: AlertSettings; chatId: string | null }> {
   const rows = await must(db.from("settings").select("key, value").in("key", ["alerts", "telegram_chat_id"]));

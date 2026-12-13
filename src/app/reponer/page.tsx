@@ -13,7 +13,8 @@ import { nameLang } from "@/lib/lang-server";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { browserProfessions } from "@/lib/prefs";
 import { craftEconomics } from "@/lib/professions/craft";
-import { economySettings, marketData, professionSummaries, recipesFor, restockSettings, toRecipeInput } from "@/lib/professions/queries";
+import { economySettings, marketData, restockSettings, toRecipeInput } from "@/lib/professions/queries";
+import { cachedProfessionSummaries, cachedRecipesFor } from "@/lib/professions/cached";
 import { restockPlan } from "@/lib/professions/restock";
 import { trackedHouses } from "@/lib/queries";
 
@@ -45,7 +46,7 @@ async function Restock({ searchParams }: Pick<PageProps<"/reponer">, "searchPara
   if (!isConfigured()) return <SetupNotice />;
   const sp = await searchParams;
 
-  const [houses, summaries, lang, fromBrowser, rsBase] = await Promise.all([trackedHouses(), professionSummaries(), nameLang(), browserProfessions(), restockSettings()]);
+  const [houses, summaries, lang, fromBrowser, rsBase] = await Promise.all([trackedHouses(), cachedProfessionSummaries(), nameLang(), browserProfessions(), restockSettings()]);
   if (houses.length === 0) return <NoHousesNotice />;
   if (summaries.length === 0) return <NoRecipesNotice />;
   const house = houses.find((h) => String(h.id) === sp.house) ?? houses[0];
@@ -64,7 +65,7 @@ async function Restock({ searchParams }: Pick<PageProps<"/reponer">, "searchPara
   const minutes = Number(minutesParam);
   const rs = Number.isFinite(minutes) && minutes > 0 ? { ...rsBase, maxMinutes: Math.min(minutes, 600) } : rsBase;
 
-  const recipes = (await recipesFor(professions)).filter(
+  const recipes = (await cachedRecipesFor(professions)).filter(
     (r) => r.yields_item !== null && r.recipe_reagents.length > 0 && (maxSkill === null || (r.skill_req ?? 0) <= maxSkill),
   );
   const ids = new Set<number>();

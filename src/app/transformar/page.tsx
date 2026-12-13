@@ -12,7 +12,8 @@ import { pick, type Lang } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
 import { browserProfessions } from "@/lib/prefs";
 import type { ItemInfo } from "@/lib/professions/queries";
-import { economySettings, marketData, professionSummaries, recipesFor, toRecipeInput, type RecipeRow } from "@/lib/professions/queries";
+import { economySettings, marketData, toRecipeInput, type RecipeRow } from "@/lib/professions/queries";
+import { cachedProfessionSummaries, cachedRecipesFor } from "@/lib/professions/cached";
 import { transformValue, type TransformResult } from "@/lib/professions/transform";
 import { trackedHouses } from "@/lib/queries";
 
@@ -48,7 +49,7 @@ async function Transforms({ searchParams }: Pick<PageProps<"/transformar">, "sea
   const sp = await searchParams;
   const mode: Mode = str(sp.modo) === "compro" ? "bought" : "owned";
 
-  const [houses, summaries, lang, fromBrowser] = await Promise.all([trackedHouses(), professionSummaries(), nameLang(), browserProfessions()]);
+  const [houses, summaries, lang, fromBrowser] = await Promise.all([trackedHouses(), cachedProfessionSummaries(), nameLang(), browserProfessions()]);
   if (houses.length === 0) return <NoHousesNotice />;
   if (summaries.length === 0) return <NoRecipesNotice />;
   const house = houses.find((h) => String(h.id) === sp.house) ?? houses[0];
@@ -61,7 +62,7 @@ async function Transforms({ searchParams }: Pick<PageProps<"/transformar">, "sea
   const selected = asked.length ? asked : settings.myProfessions.filter((s) => known.has(s));
   const professions = selected.length ? selected : [...known].slice(0, 1);
 
-  const recipes = (await recipesFor(professions)).filter((r) => r.yields_item !== null && r.recipe_reagents.length > 0);
+  const recipes = (await cachedRecipesFor(professions)).filter((r) => r.yields_item !== null && r.recipe_reagents.length > 0);
   const ids = new Set<number>();
   for (const r of recipes) {
     ids.add(r.yields_item!);

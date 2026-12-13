@@ -1,11 +1,7 @@
 import type { LedgerRow } from "./ledger-stats";
 import type { PostMarket } from "./pricing/post";
 import { supabaseAdmin } from "./supabase";
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
+import { unwrap } from "./db";
 
 export type CharacterRow = { key: string; name: string; realm: string | null; faction: string | null; money: number | null; bank_at: string | null; updated_at: string };
 export type InventoryRow = { char_key: string; item_id: number; place: "bags" | "bank"; qty: number; bound: boolean };

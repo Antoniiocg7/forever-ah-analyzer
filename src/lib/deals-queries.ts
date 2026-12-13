@@ -2,13 +2,9 @@ import type { GameEvent } from "./calendar";
 import type { DealSettings } from "./pricing/deals";
 import { bestReset, DEFAULT_RESET, type Ladder, type Reset } from "./pricing/reset";
 import { supabaseAdmin, type LatestPriceRow } from "./supabase";
+import { unwrap } from "./db";
 
 const PAGE = 1000;
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
 
 /** Ajustes de chollos: umbrales, comisión de la casa y depósito, desde `settings`. */
 export async function dealSettings(faction: string): Promise<DealSettings & { cutConfirmed: boolean }> {

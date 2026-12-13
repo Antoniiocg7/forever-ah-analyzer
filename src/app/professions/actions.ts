@@ -1,5 +1,6 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adminTokenOk } from "@/lib/admin";
@@ -27,6 +28,7 @@ export async function saveRecipeSkill(formData: FormData) {
     // Vuelve a la estimación en el próximo `pnpm sync-skills`.
     const { error } = await db.from("recipes").update({ orange: null, yellow: null, green: null, grey: null, skill_source: null }).eq("id", id);
     if (error) throw new Error(error.message);
+    updateTag("recipes");
     redirect(`${safeBack}${sep}msg=reset`);
   }
 
@@ -36,6 +38,7 @@ export async function saveRecipeSkill(formData: FormData) {
   }
   const { error } = await db.from("recipes").update({ skill_req: orange, orange, yellow, green, grey, skill_source: "manual" }).eq("id", id);
   if (error) throw new Error(error.message);
+  updateTag("recipes");
   redirect(`${safeBack}${sep}msg=ok`);
 }
 

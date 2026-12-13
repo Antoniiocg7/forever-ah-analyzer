@@ -13,7 +13,8 @@ import { nameLang } from "@/lib/lang-server";
 import { formatMoney } from "@/lib/money";
 import { craftCosts, craftEconomics, type CraftResult, type Liquidity } from "@/lib/professions/craft";
 import { colorsFor, type ColorOffsets } from "@/lib/professions/leveling";
-import { economySettings, marketData, recipesFor, toRecipeInput, type ItemInfo, type RecipeRow } from "@/lib/professions/queries";
+import { economySettings, marketData, toRecipeInput, type ItemInfo, type RecipeRow } from "@/lib/professions/queries";
+import { cachedRecipesFor } from "@/lib/professions/cached";
 import { browserProfessions } from "@/lib/prefs";
 import { trackedHouses } from "@/lib/queries";
 import { saveRecipeSkill } from "../actions";
@@ -71,7 +72,7 @@ async function Recipes({ params, searchParams }: PageProps<"/professions/[slug]"
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   if (!isConfigured()) return <SetupNotice />;
 
-  const [houses, recipes] = await Promise.all([trackedHouses(), recipesFor(slug)]);
+  const [houses, recipes] = await Promise.all([trackedHouses(), cachedRecipesFor([slug])]);
   if (recipes.length === 0) return <NoRecipesNotice />;
   if (houses.length === 0) return <NoHousesNotice />;
 
@@ -83,7 +84,7 @@ async function Recipes({ params, searchParams }: PageProps<"/professions/[slug]"
   const [settings, lang] = await Promise.all([browserProfessions().then((b) => economySettings(house.faction, b)), nameLang()]);
   const recipeTitle = (r: RecipeRow) => pick(r.name_en, r.name_es, lang) ?? r.name_en;
   // Para abaratar materiales se pueden fabricar con tus profesiones (p. ej. fundir barras).
-  const craftable = await recipesFor([...new Set([...settings.myProfessions, slug])]);
+  const craftable = await cachedRecipesFor([...new Set([...settings.myProfessions, slug])]);
   const craftInputs = craftable.map(toRecipeInput);
 
   const itemIds = new Set<number>();

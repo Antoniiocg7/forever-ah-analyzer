@@ -2,19 +2,9 @@ import { supabaseAdmin } from "../supabase";
 import type { DepositSettings, Market, RecipeInput } from "./craft";
 import { DEFAULT_CHANCES, DEFAULT_OFFSETS, type Chances, type ColorOffsets } from "./leveling";
 import { RESTOCK_DEFAULTS, type RestockSettings } from "./restock";
+import { chunks, unwrap } from "../db";
 
 const PAGE = 1000;
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
-
-function chunks<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
-}
 
 export type ProfessionSummary = { slug: string; name: string; name_es: string | null; recipes: number };
 
