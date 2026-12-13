@@ -47,7 +47,7 @@ Antispam: un aviso por objeto cada 6 h (24 h para profesiones). Para conectarlo:
 `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`.
 
 **El cron de GitHub no basta**: del 16 al 21-11-2026 solo corrió unas 3 veces al día. Por eso `pg_cron` (en Supabase)
-lanza el workflow a :35 de cada hora llamando a la API de GitHub. Para activarlo, una sola vez:
+lanza el workflow a :10 y :40 de cada hora (Blizzard publica hacia :06) llamando a la API de GitHub. Para activarlo, una sola vez:
 
 1. En GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
    - Repository access: *Only select repositories* → `forever-ah-analyzer`.

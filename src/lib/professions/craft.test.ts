@@ -66,6 +66,12 @@ describe("craftEconomics", () => {
     expect(r.liquidity).toBe("high"); // 50 ventas/día con 100 en venta: rota la mitad del stock al día
   });
 
+  it("si el mínimo es un cebo, vende al primer precio con volumen", () => {
+    const baited = new Map(markets).set(BELT, m({ min: 500, realMin: 3100, market: 3150, market7d: 3200 }));
+    const r = craftEconomics(belt, baited, craftCosts([smeltBar], baited), 0.05);
+    expect(r.sellUnit).toBe(3100);
+  });
+
   it("no usa la propia receta como fuente de su material", () => {
     const crafted = craftCosts([smeltBar], markets);
     const r = craftEconomics(smeltBar, markets, crafted, 0.05);

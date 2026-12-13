@@ -85,7 +85,7 @@ type ItemRow = {
   vendor_buy: number | null;
   vendor_sold: boolean;
 };
-type PriceRow = { item_id: number; min_buyout: number; p15_market: number; qty: number; num_auctions: number; fetched_at: string; sold_24h: number | null };
+type PriceRow = { item_id: number; min_buyout: number; p15_market: number; qty: number; num_auctions: number; fetched_at: string; sold_24h: number | null; real_min: number | null };
 type StatRow = { item_id: number; market_7d: number | null; sold_per_day: number | null };
 
 /** Mercado (precio actual, mediana de 7 días, ventas estimadas, vendedor) e info de un conjunto de objetos. */
@@ -99,7 +99,7 @@ export async function marketData(houseId: number, itemIds: number[]) {
     chunks(itemIds, 300).map(async (part) => {
       const [items, prices, stats] = await Promise.all([
         db.from("items").select("id, name_en, name_es, quality, icon_url, vendor_sell, vendor_buy, vendor_sold").in("id", part),
-        db.from("item_prices_latest").select("item_id, min_buyout, p15_market, qty, num_auctions, fetched_at, sold_24h").eq("house_id", houseId).in("item_id", part),
+        db.from("item_prices_latest").select("item_id, min_buyout, p15_market, qty, num_auctions, fetched_at, sold_24h, real_min").eq("house_id", houseId).in("item_id", part),
         db.from("item_market_7d").select("item_id, market_7d, sold_per_day").eq("house_id", houseId).in("item_id", part),
       ]);
       return { items: unwrap<ItemRow[]>(items), prices: unwrap<PriceRow[]>(prices), stats: unwrap<StatRow[]>(stats) };
@@ -125,6 +125,7 @@ export async function marketData(houseId: number, itemIds: number[]) {
     info.set(id, { name: item?.name_en ?? null, nameEs: item?.name_es ?? null, quality: item?.quality ?? null, icon: item?.icon_url || null });
     markets.set(id, {
       min: price?.min_buyout ?? null,
+      realMin: price?.real_min ?? null,
       market: price?.p15_market ?? null,
       market7d: stat?.market_7d ?? null,
       qty: price?.qty ?? 0,

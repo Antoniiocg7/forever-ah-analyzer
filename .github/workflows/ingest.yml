@@ -2,7 +2,7 @@ name: Ingesta horaria
 
 on:
   schedule:
-    - cron: "35 * * * *" # respaldo: el disparo fiable lo hace pg_cron en Supabase (ver README)
+    - cron: "50 * * * *" # respaldo: el disparo fiable lo hace pg_cron a :10 y :40 (ver README)
   workflow_dispatch:
 
 concurrency:

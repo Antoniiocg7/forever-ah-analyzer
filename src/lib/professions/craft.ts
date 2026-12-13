@@ -4,6 +4,11 @@ import { marketActivity } from "../pricing/activity";
 export type Market = {
   /** Precio mínimo ahora. null = nada en venta. */
   min: number | null;
+  /**
+   * Si el mínimo es un cebo (1–5 unidades sueltas muy baratas), el primer precio con volumen.
+   * Para vender hay que fijarse en este, no en el cebo.
+   */
+  realMin?: number | null;
   /** Mercado ahora (media del 15% de unidades más baratas). */
   market: number | null;
   /** Mediana del mercado de los últimos 7 días. */
@@ -132,7 +137,9 @@ export function craftEconomics(
   const cost = lines.length > 0 && lines.every((l) => l.total !== null) ? knownCost : null;
 
   const product = recipe.yieldsItem === null ? null : (markets.get(recipe.yieldsItem) ?? null);
-  const candidates = [product?.min, product?.market7d].filter((v): v is number => typeof v === "number" && v > 0);
+  // Un cebo no marca el precio al que vas a vender: se usa el primer precio con volumen.
+  const currentMin = product?.realMin ?? product?.min;
+  const candidates = [currentMin, product?.market7d].filter((v): v is number => typeof v === "number" && v > 0);
   const sellUnit = candidates.length ? Math.min(...candidates) : null;
   const ahRevenue = sellUnit === null ? null : Math.round(sellUnit * (1 - ahCut) * recipe.yieldsQty);
   const vendorRevenue = product?.vendorSell ? Math.round(product.vendorSell * recipe.yieldsQty) : null;
