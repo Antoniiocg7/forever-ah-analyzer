@@ -22,13 +22,13 @@ export function PageIntro({
 }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 space-y-1.5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+        <div className="min-w-0 flex-1 space-y-1.5">
           {eyebrow && <p className="eyebrow">{eyebrow}</p>}
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
           <p className="max-w-2xl text-sm leading-relaxed text-muted">{summary}</p>
         </div>
-        {actions && <div className="shrink-0">{actions}</div>}
+        {actions && <div className="min-w-0 sm:max-w-[50%] sm:shrink-0">{actions}</div>}
       </div>
       {steps && steps.length > 0 && (
         <details className="group max-w-2xl rounded-xl border border-line bg-surface/60 text-sm open:bg-surface">
