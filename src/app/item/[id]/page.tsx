@@ -58,6 +58,8 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
     resetHistory(house.id, [itemId]).then((m) => m.get(itemId) ?? null),
     wishFor(itemId),
   ]);
+  // Ni ficha ni precios: es un ID que no conocemos, no un objeto sin subastas.
+  if (!item && !latest && hourly.length === 0 && daily.length === 0) notFound();
   const isGear = item?.class === "Armor" || item?.class === "Weapon";
   const typeName = (en: string | null | undefined) => (en ? (lang === "es" ? (classNames.get(en) ?? en) : en) : null);
 

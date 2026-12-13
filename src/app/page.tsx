@@ -221,6 +221,17 @@ async function Explorer({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
                   ? "La tendencia semanal necesita al menos 3 días de datos."
                   : "Aún no hay datos de esta casa."}
           </p>
+          {q && <p className="max-w-sm text-xs text-muted">Busca por el nombre en inglés o en español (p. ej. «Mithril Bar») o por el ID del objeto.</p>}
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            {(q || filtersOn) && (
+              <Link href={`/?house=${house.id}`} className="btn-ghost text-sm">
+                Quitar búsqueda y filtros
+              </Link>
+            )}
+            <Link href="/deals" className="btn-ghost text-sm">
+              Ver chollos →
+            </Link>
+          </div>
         </div>
       ) : (
         <section className="space-y-2">
