@@ -7,6 +7,7 @@ import { Logo } from "@/components/Logo";
 import { BottomNav, BottomNavFallback, TopNav, TopNavFallback } from "@/components/Nav";
 import "./globals.css";
 import { GlobalSearch } from "@/components/GlobalSearch";
+import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </header>
         <main className="mx-auto w-full max-w-5xl px-4 pt-6 pb-28 md:pb-12">{children}</main>
+        <KeyboardShortcuts />
         <Suspense fallback={<BottomNavFallback />}>
           <BottomNav />
         </Suspense>
