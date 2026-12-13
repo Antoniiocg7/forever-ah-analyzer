@@ -261,6 +261,35 @@ const RISK = {
   high: { label: "riesgo alto", className: "border-bad/60 text-bad" },
 } as const;
 
+const RESET_COLS: Column[] = [
+  { label: "Compra", title: "Unidades que compras (todo lo barato hasta el siguiente escalón)" },
+  { label: "Hasta", title: "Precio más alto que pagas por unidad" },
+  { label: "Cuesta", title: "Lo que pagas en total" },
+  { label: "Publica a", title: "Precio al que vuelves a publicar (1c por debajo del muro)" },
+  { label: "Días", title: "Días estimados para venderlo todo" },
+];
+const RESET_PRIMARY: Column = { label: "Esperado", title: "Beneficio esperado con el modelo (ventas, subida de precio y reposición)" };
+const OTHERS_COLS: Column[] = [
+  { label: "Compró", title: "Unidades que compró quien hizo el reset" },
+  { label: "Pagó", title: "Lo que le costó" },
+  { label: "Antes", title: "Mínimo justo antes del reset" },
+  { label: "Normal", title: "Precio normal del objeto" },
+];
+const OTHERS_PRIMARY: Column = { label: "Mínimo nuevo", title: "Mínimo justo después del reset" };
+const VENDOR_COLS: Column[] = [
+  { label: "Compra", title: "Unidades por debajo de lo que paga el vendedor" },
+  { label: "Desde", title: "Precio por unidad más barato" },
+  { label: "NPC paga", title: "Lo que te paga el vendedor por unidad" },
+];
+const VENDOR_PRIMARY: Column = { label: "Ganas", title: "Ganancia total comprando todas esas unidades y vendiéndolas al vendedor" };
+const INVEST_COLS: Column[] = [
+  { label: "Mediana", title: "Precio normal: mediana de 7 días" },
+  { label: "Semana", title: "Cómo ha cambiado el precio esta semana" },
+  { label: "Vendidos/día", title: "Ventas estimadas al día" },
+  { label: "En venta", title: "Unidades publicadas ahora" },
+];
+const INVEST_PRIMARY: Column = { label: "Más barato", title: "Precio por unidad más barato ahora" };
+
 async function ResetList({
   houseId,
   faction,
@@ -321,40 +350,50 @@ async function ResetList({
       {rows.length === 0 ? (
         <p className="card text-sm text-muted">Con este presupuesto no hay ningún reset que salga a cuenta ahora mismo.</p>
       ) : (
-        <ul className="list">
-          {rows.map(({ row: r, reset: x }) => (
-            <li key={r.item_id}>
-              <Link href={`/item/${r.item_id}?house=${houseId}`} className="block space-y-1.5 px-4 py-3 row">
-                <div className="flex items-center justify-between gap-3">
-                  <ItemTitle row={r} lang={lang} />
-                  <div className="shrink-0 text-right font-mono text-sm" title="Beneficio esperado con el modelo (ventas, subida de precio y reposición) · si lo vendieras todo a tu precio">
-                    <p className="text-good">
-                      +{formatMoney(x.expectedProfit)}
-                      <span className="font-sans text-xs text-muted"> esperado</span>
-                    </p>
-                    <p className="font-sans text-xs text-muted">máx. +{formatMoney(x.bestProfit)}</p>
-                  </div>
-                </div>
-                <p className="text-xs">
-                  <span className="text-muted">1.</span> Compra <b>{x.units.toLocaleString("es-ES")} uds</b> (todo hasta {formatMoney(x.maxPaid)}) por{" "}
-                  <b className="font-mono">{formatMoney(x.cost)}</b>
-                  <br />
-                  <span className="text-muted">2.</span> Publícalas a <b className="font-mono text-gold">{formatMoney(x.relist)}</b>{" "}
-                  <span className="text-muted">
-                    (+{Math.round((x.overMarket - 1) * 100)}% sobre lo normal, {formatMoney(r.market_7d ?? r.p15_market)}; el siguiente vendedor está a {formatMoney(x.wall)})
-                  </span>
-                </p>
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                  <span className={`rounded border px-1.5 py-px ${RISK[x.risk].className}`}>{RISK[x.risk].label}</span>
-                  <span>≈{r.sold_per_day} vendidos/día</span>
-                  <span>· {x.restockUnknown ? "reposición sin datos" : `≈${r.listed_per_day} repuestos/día`}</span>
-                  <span>· {x.daysToSell === null ? "puede no venderse" : `≈${Math.ceil(x.daysToSell)} días en venderlo`}</span>
-                </p>
-                {history.get(r.item_id) && <HistoryLine h={history.get(r.item_id)!} />}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <ItemTable columns={RESET_COLS} primary={RESET_PRIMARY}>
+          {rows.map(({ row: r, reset: x }) => {
+            const h = history.get(r.item_id);
+            return (
+              <ItemTableRow
+                key={r.item_id}
+                href={`/item/${r.item_id}?house=${houseId}`}
+                icon={r.icon_url}
+                quality={r.quality}
+                name={pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}
+                tags={
+                  <>
+                    <span className={`badge ${RISK[x.risk].className}`}>{RISK[x.risk].label}</span>
+                    {r.activity && r.activity !== "normal" && <span className={`badge ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>}
+                    <span>≈{r.sold_per_day} vendidos/día</span>
+                    <span>· {x.restockUnknown ? "reposición sin datos" : `≈${r.listed_per_day} repuestos/día`}</span>
+                    {h && (
+                      <div className="hidden w-full sm:block">
+                        <HistoryLine h={h} />
+                      </div>
+                    )}
+                  </>
+                }
+                columns={RESET_COLS}
+                cells={[
+                  { value: `${x.units.toLocaleString("es-ES")} uds`, mobile: true, bare: true },
+                  { value: <>≤ {formatMoney(x.maxPaid)}</> },
+                  { value: formatMoney(x.cost), mobile: true },
+                  {
+                    value: (
+                      <span className="text-gold" title={`+${Math.round((x.overMarket - 1) * 100)}% sobre lo normal (${formatMoney(r.market_7d ?? r.p15_market)}); el siguiente vendedor está a ${formatMoney(x.wall)}`}>
+                        {formatMoney(x.relist)} <span className="text-xs text-muted">+{Math.round((x.overMarket - 1) * 100)}%</span>
+                      </span>
+                    ),
+                    mobile: true,
+                  },
+                  { value: x.daysToSell === null ? "—" : `~${Math.ceil(x.daysToSell)}`, mobile: true },
+                ]}
+                primary={<span className="text-good">+{formatMoney(x.expectedProfit)}</span>}
+                primarySub={<>máx. +{formatMoney(x.bestProfit)}</>}
+              />
+            );
+          })}
+        </ItemTable>
       )}
       <div className="space-y-1 text-xs text-muted">
         <p>
@@ -426,29 +465,21 @@ async function OthersList({ houseId }: { houseId: number }) {
               De los {closed.length} resets ya cerrados, <span className={held >= closed.length / 2 ? "text-good" : "text-bad"}>{held} aguantaron 24 h</span>.
             </p>
           )}
-          <ul className="list">
+          <ItemTable columns={OTHERS_COLS} primary={OTHERS_PRIMARY}>
             {events.map((e) => {
               const now = latest.get(e.item_id);
               const info = now ?? basics.get(e.item_id);
               const minNow = now?.min_buyout ?? null;
+              const h = history.get(e.item_id);
               return (
-                <li key={e.id}>
-                  <Link href={`/item/${e.item_id}?house=${houseId}`} className="block space-y-1.5 px-4 py-3 row">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="flex min-w-0 items-center gap-3">
-                        <ItemIcon src={info?.icon_url ?? null} quality={info?.quality ?? null} />
-                        <span className={`line-clamp-2 font-medium leading-snug q-${info?.quality ?? "COMMON"}`}>{name(e.item_id)}</span>
-                      </span>
-                      <div className="shrink-0 text-right font-mono text-sm" title="Mínimo antes → justo después del reset">
-                        <p className="text-gold">{formatMoney(e.new_min)}</p>
-                        <p className="font-sans text-xs text-muted">antes {formatMoney(e.prev_min)}</p>
-                      </div>
-                    </div>
-                    <p className="text-xs text-muted">
-                      Alguien compró <b className="text-fg">{e.units.toLocaleString("es-ES")} uds</b> por <b className="font-mono text-fg">{formatMoney(e.cost)}</b> ·
-                      precio normal {formatMoney(e.market)} (+{Math.round((e.new_min / e.market - 1) * 100)}%)
-                    </p>
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                <ItemTableRow
+                  key={e.id}
+                  href={`/item/${e.item_id}?house=${houseId}`}
+                  icon={info?.icon_url ?? null}
+                  quality={info?.quality ?? null}
+                  name={name(e.item_id)}
+                  tags={
+                    <>
                       <EventStatus e={e} />
                       {e.status === "open" && (
                         <span>
@@ -456,13 +487,22 @@ async function OthersList({ houseId }: { houseId: number }) {
                           {minNow !== null && minNow > e.market && <span className="text-good"> · si tienes, vende a {formatMoney(minNow - 1)}</span>}
                         </span>
                       )}
-                    </p>
-                    {history.get(e.item_id) && history.get(e.item_id)!.total > 1 && <HistoryLine h={history.get(e.item_id)!} />}
-                  </Link>
-                </li>
+                      {h && h.total > 1 && <HistoryLine h={h} />}
+                    </>
+                  }
+                  columns={OTHERS_COLS}
+                  cells={[
+                    { value: `${e.units.toLocaleString("es-ES")} uds`, mobile: true, bare: true },
+                    { value: formatMoney(e.cost), mobile: true },
+                    { value: formatMoney(e.prev_min) },
+                    { value: formatMoney(e.market), mobile: true },
+                  ]}
+                  primary={<span className="text-gold">{formatMoney(e.new_min)}</span>}
+                  primarySub={<PriceDelta pct={Math.round((e.new_min / e.market - 1) * 100)} />}
+                />
               );
             })}
-          </ul>
+          </ItemTable>
         </>
       )}
       <div className="space-y-1 text-xs text-muted">
@@ -680,24 +720,24 @@ async function VendorList({ houseId }: { houseId: number }) {
       {rows.length === 0 ? (
         <p className="card text-sm text-muted">Ahora mismo no hay nada en la subasta por debajo de lo que paga el vendedor.</p>
       ) : (
-        <ul className="list">
+        <ItemTable columns={VENDOR_COLS} primary={VENDOR_PRIMARY}>
           {rows.map((r) => (
-            <li key={r.item_id}>
-              <Link href={`/item/${r.item_id}?house=${houseId}`} className="flex items-center justify-between gap-3 px-4 py-3 row">
-                <div className="min-w-0">
-                  <ItemTitle row={r} lang={lang} />
-                  <p className="mt-1 text-xs text-muted">
-                    compra {r.vendor_units} uds desde {formatMoney(r.min_buyout)} · el vendedor te paga {formatMoney(r.vendor_sell)} c/u
-                  </p>
-                </div>
-                <p className="shrink-0 text-right font-mono text-sm text-good" title="Ganancia total comprando todas esas unidades y vendiéndolas al vendedor">
-                  +{formatMoney(r.vendor_profit)}
-                  <span className="block font-sans text-xs text-muted">ganas</span>
-                </p>
-              </Link>
-            </li>
+            <ItemTableRow
+              key={r.item_id}
+              href={`/item/${r.item_id}?house=${houseId}`}
+              icon={r.icon_url}
+              quality={r.quality}
+              name={pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}
+              columns={VENDOR_COLS}
+              cells={[
+                { value: `${r.vendor_units.toLocaleString("es-ES")} uds`, mobile: true, bare: true },
+                { value: formatMoney(r.min_buyout), mobile: true },
+                { value: formatMoney(r.vendor_sell), mobile: true },
+              ]}
+              primary={<span className="text-good">+{formatMoney(r.vendor_profit)}</span>}
+            />
           ))}
-        </ul>
+        </ItemTable>
       )}
       <p className="text-xs text-muted">
         <b>Cómo se hace</b>: compras en la subasta y vendes al vendedor (sin comisión ni depósito). Suelen ser céntimos por unidad; mira el total.
@@ -736,31 +776,39 @@ async function InvestList({ houseId }: { houseId: number }) {
         return (
           <section key={cat} className="space-y-2">
             <h2 className="text-sm font-medium text-muted">{CATEGORY_LABEL[cat]}</h2>
-            <ul className="list">
-              {list.slice(0, 30).map(({ r, advice }) => (
-                <li key={r.item_id}>
-                  <Link href={`/item/${r.item_id}?house=${houseId}`} className="flex items-center justify-between gap-3 px-4 py-3 row">
-                    <div className="min-w-0">
-                      <ItemTitle row={r} lang={lang} />
-                      <p className="mt-1 text-xs text-muted">
-                        <span className={advice.className}>{advice.label}</span> · mediana {formatMoney(r.market_7d)}
-                        {r.trend !== null && ` · semana ${r.trend >= 0 ? "+" : "−"}${Math.abs(Math.round(r.trend * 100))}%`}
-                        {r.sold_per_day !== null && ` · ≈${r.sold_per_day}/día`} · {r.qty} en venta
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right font-mono text-sm">
-                      <p className="text-gold">{formatMoney(r.min_buyout)}</p>
-                      {r.discount !== null && Math.abs(r.discount) >= 0.03 && (
-                        <p className={`text-xs ${r.discount > 0 ? "text-good" : "text-bad"}`}>
-                          {r.discount > 0 ? "−" : "+"}
-                          {Math.abs(Math.round(r.discount * 100))}%
-                        </p>
-                      )}
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <ItemTable columns={INVEST_COLS} primary={INVEST_PRIMARY}>
+              {list.slice(0, 30).map(({ r, advice }) => {
+                const pct = r.discount === null || Math.abs(r.discount) < 0.03 ? null : Math.round(-r.discount * 100);
+                return (
+                  <ItemTableRow
+                    key={r.item_id}
+                    href={`/item/${r.item_id}?house=${houseId}`}
+                    icon={r.icon_url}
+                    quality={r.quality}
+                    name={pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}
+                    tags={
+                      <>
+                        <span className={`badge ${advice.className}`}>{advice.label}</span>
+                        {r.activity && r.activity !== "normal" && <span className={`badge ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>}
+                      </>
+                    }
+                    columns={INVEST_COLS}
+                    cells={[
+                      { value: formatMoney(r.market_7d), mobile: true },
+                      {
+                        value:
+                          r.trend === null ? "—" : <span className={r.trend >= 0 ? "text-bad" : "text-good"}>{r.trend >= 0 ? "▲ +" : "▼ −"}{Math.abs(Math.round(r.trend * 100))}%</span>,
+                        mobile: true,
+                      },
+                      { value: r.sold_per_day === null ? "—" : `≈${r.sold_per_day}` },
+                      { value: r.qty.toLocaleString("es-ES") },
+                    ]}
+                    primary={<span className="text-gold">{formatMoney(r.min_buyout)}</span>}
+                    primarySub={pct !== null ? <PriceDelta pct={pct} /> : undefined}
+                  />
+                );
+              })}
+            </ItemTable>
           </section>
         );
       })}
@@ -769,17 +817,5 @@ async function InvestList({ houseId }: { houseId: number }) {
         días de datos. Para vender cerca de la apertura, publica unos días antes.
       </p>
     </>
-  );
-}
-
-function ItemTitle({ row: r, lang }: { row: LatestPriceRow; lang: Lang }) {
-  return (
-    <span className="flex min-w-0 items-center gap-3">
-      <ItemIcon src={r.icon_url} quality={r.quality} />
-      <span className={`line-clamp-2 font-medium leading-snug q-${r.quality ?? "COMMON"}`}>{pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}</span>
-      {r.activity && r.activity !== "normal" && (
-        <span className={`shrink-0 rounded border px-1.5 py-px text-xs ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>
-      )}
-    </span>
   );
 }
