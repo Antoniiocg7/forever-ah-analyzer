@@ -22,6 +22,7 @@ import { SLOTS } from "@/lib/wishlist";
 import { wishFor } from "@/lib/wishlist-queries";
 import { WishForm } from "@/app/deseos/WishForm";
 import { dailySeries, hourlySeries, itemById, itemClassNames, latestPrice, trackedHouses } from "@/lib/queries";
+import { PriceDelta } from "@/components/PriceDelta";
 
 export default function Page(props: PageProps<"/item/[id]">) {
   return (
@@ -147,10 +148,7 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
               <Money value={latest?.min_buyout} />
             </p>
             {pct !== null && Math.abs(pct) >= 3 && (
-              <span className={`badge mt-1 ${pct < 0 ? "border-good/40 bg-good/10 text-good" : "border-bad/40 bg-bad/10 text-bad"}`}>
-                {pct < 0 ? "−" : "+"}
-                {Math.abs(pct)}% frente a lo normal
-              </span>
+              <PriceDelta pct={pct} suffix="frente a lo normal" className="mt-1" />
             )}
           </div>
           <div>
@@ -164,7 +162,7 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
             <p className="mt-1 text-lg font-semibold">
               <Money value={latest?.market_7d} />
             </p>
-            <p className="text-[11px] text-muted">mediana de 7 días</p>
+            <p className="text-xs text-muted">mediana de 7 días</p>
           </div>
           <div className="col-span-2 sm:col-span-1">
             <p className="flex items-center gap-1 text-xs text-muted">

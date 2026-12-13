@@ -177,7 +177,7 @@ async function Wishlist({ searchParams }: Pick<PageProps<"/deseos">, "searchPara
 function Stat({ label, value, className = "" }: { label: ReactNode; value: string; className?: string }) {
   return (
     <div>
-      <p className="text-[11px] text-muted">{label}</p>
+      <p className="text-xs text-muted">{label}</p>
       <p className={`mt-0.5 font-mono ${className}`}>{value}</p>
     </div>
   );
@@ -205,9 +205,9 @@ function WishLine({ i, lang, houseId }: { i: WishItem; lang: Lang; houseId: numb
       </span>
       <span className="shrink-0 text-right font-mono text-sm">
         {l ? <span className="block text-gold">{formatMoney(l.min_buyout)}</span> : <span className="block text-xs text-muted">no hay</span>}
-        {l?.market_7d != null && <span className="block text-[11px] text-muted">normal {formatMoney(l.market_7d)}</span>}
-        {i.low30 !== null && <span className="block text-[11px] text-muted">mín. mes {formatMoney(i.low30)}</span>}
-        {i.max_price !== null && <span className="block text-[11px] text-fg">tu máx. {formatMoney(i.max_price)}</span>}
+        {l?.market_7d != null && <span className="block text-xs text-muted">normal {formatMoney(l.market_7d)}</span>}
+        {i.low30 !== null && <span className="block text-xs text-muted">mín. mes {formatMoney(i.low30)}</span>}
+        {i.max_price !== null && <span className="block text-xs text-fg">tu máx. {formatMoney(i.max_price)}</span>}
       </span>
     </Link>
   );

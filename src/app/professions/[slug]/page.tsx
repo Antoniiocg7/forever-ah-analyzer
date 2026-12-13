@@ -311,7 +311,7 @@ function RecipeItem({
             {calc.profit === null ? "—" : `${calc.profit > 0 ? "+" : ""}${formatMoney(calc.profit)}`}
             {calc.margin !== null && <span className="text-xs"> ({Math.round(calc.margin * 100)}%)</span>}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted">
+          <p className="mt-0.5 text-xs text-muted">
             coste {calc.cost === null ? (calc.knownCost > 0 ? <>&gt; <Money value={calc.knownCost} /></> : "—") : <Money value={calc.cost} />}
           </p>
         </div>
@@ -336,7 +336,7 @@ function RecipeItem({
                   ) : (
                     <>
                       {formatMoney(l.total)}
-                      <span className="block text-[11px] text-muted">
+                      <span className="block text-xs text-muted">
                         {l.acquire?.via === "craft" && l.acquire.recipeId ? `fabricando (${recipeName.get(l.acquire.recipeId) ?? "receta"})` : VIA[l.acquire!.via]}
                       </span>
                     </>

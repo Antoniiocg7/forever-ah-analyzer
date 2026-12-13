@@ -165,7 +165,7 @@ async function Account({ searchParams }: Pick<PageProps<"/cuenta">, "searchParam
                 </div>
               ))}
             </div>
-            <div className="mt-2 flex justify-between text-[11px] text-muted">
+            <div className="mt-2 flex justify-between text-xs text-muted">
               <span>{chart[0].day.slice(5)}</span>
               <span className="flex gap-3">
                 <span>
@@ -244,7 +244,7 @@ async function Account({ searchParams }: Pick<PageProps<"/cuenta">, "searchParam
                       </span>
                     )}
                     {it.flipProfit !== null && (
-                      <span className={`block text-[11px] ${it.flipProfit >= 0 ? "text-good" : "text-bad"}`}>
+                      <span className={`block text-xs ${it.flipProfit >= 0 ? "text-good" : "text-bad"}`}>
                         beneficio {it.flipProfit >= 0 ? "+" : "−"}
                         <Money value={Math.abs(it.flipProfit)} />
                       </span>
@@ -286,7 +286,7 @@ async function Account({ searchParams }: Pick<PageProps<"/cuenta">, "searchParam
               </span>
               <span className="shrink-0 text-right">
                 {r.price > 0 && <Money value={r.kind === "sale" ? r.price - r.cut : r.price} className={r.kind === "sale" ? "text-good" : ""} />}
-                <span className="block text-[11px] text-muted">
+                <span className="block text-xs text-muted">
                   {new Date(r.at).toLocaleString("es-ES", { timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short" })}
                 </span>
               </span>
@@ -311,7 +311,7 @@ async function Account({ searchParams }: Pick<PageProps<"/cuenta">, "searchParam
                 </span>
                 <span className="shrink-0 text-right text-sm">
                   <Money value={c.money} />
-                  <span className="block text-[11px] text-muted">
+                  <span className="block text-xs text-muted">
                     + <Money value={value} /> en objetos
                   </span>
                 </span>

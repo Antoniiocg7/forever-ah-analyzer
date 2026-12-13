@@ -232,7 +232,7 @@ async function Restock({ searchParams }: Pick<PageProps<"/reponer">, "searchPara
               })}
             </ul>
           </section>
-          <p className="px-1 text-[11px] leading-relaxed text-faint">
+          <p className="px-1 text-xs leading-relaxed text-faint">
             Ventas/día son ESTIMACIONES. Tiempos supuestos: {rs.craftSeconds} s por fabricación, {rs.postSeconds} s por subasta publicada y {rs.buySeconds} s por
             material distinto que compras. No sabe qué recetas tienes aprendidas.
           </p>
@@ -245,7 +245,7 @@ async function Restock({ searchParams }: Pick<PageProps<"/reponer">, "searchPara
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="card px-3 py-2.5">
-      <p className="text-[11px] text-muted">{label}</p>
+      <p className="text-xs text-muted">{label}</p>
       <p className="mt-0.5 font-mono text-base font-semibold">{value}</p>
     </div>
   );

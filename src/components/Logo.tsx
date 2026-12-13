@@ -14,7 +14,7 @@ export function Logo({ subtitle }: { subtitle?: React.ReactNode }) {
       {/* Entre 1024 y 1280 px los apartados llevan texto y no cabe el nombre: solo la moneda. */}
       <span className="min-w-0 leading-tight lg:max-xl:hidden">
         <span className="block font-display text-[15px] font-bold tracking-wide whitespace-nowrap text-gold-strong">Forever AH</span>
-        {subtitle && <span className="block truncate text-[11px] text-muted">{subtitle}</span>}
+        {subtitle && <span className="block truncate text-xs text-muted">{subtitle}</span>}
       </span>
     </Link>
   );

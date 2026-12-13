@@ -533,17 +533,17 @@ function EventCard({
                       {it.qty ? `${it.qty} × ` : ""}
                       {pick(info?.name_en, info?.name_es, lang) ?? `Objeto #${it.item_id}`}
                     </span>
-                    <span className="block text-[11px] text-muted">
+                    <span className="block text-xs text-muted">
                       {it.note}
                       {!it.confirmed && <span className="text-gold"> · sin confirmar</span>}
                       {up !== null && ` · la última vez ${up >= 0 ? "+" : "−"}${Math.abs(Math.round(up * 100))}%`}
                     </span>
-                    {advice && <span className={`block text-[11px] ${advice.className}`}>{advice.label}</span>}
+                    {advice && <span className={`block text-xs ${advice.className}`}>{advice.label}</span>}
                   </span>
                 </Link>
                 <span className="shrink-0 text-right font-mono">
                   {row ? formatMoney(row.min_buyout) : <span className="text-xs text-muted">no hay</span>}
-                  {row?.market_7d != null && <span className="block text-[11px] text-muted">normal {formatMoney(row.market_7d)}</span>}
+                  {row?.market_7d != null && <span className="block text-xs text-muted">normal {formatMoney(row.market_7d)}</span>}
                 </span>
               </li>
             );
@@ -732,7 +732,7 @@ function ItemTitle({ row: r, lang }: { row: LatestPriceRow; lang: Lang }) {
       <ItemIcon src={r.icon_url} quality={r.quality} />
       <span className={`line-clamp-2 font-medium leading-snug q-${r.quality ?? "COMMON"}`}>{pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}</span>
       {r.activity && r.activity !== "normal" && (
-        <span className={`shrink-0 rounded border px-1.5 py-px text-[11px] ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>
+        <span className={`shrink-0 rounded border px-1.5 py-px text-xs ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>
       )}
     </span>
   );

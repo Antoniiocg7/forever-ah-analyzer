@@ -25,6 +25,7 @@ import {
   type PriceSort,
 } from "@/lib/queries";
 import type { LatestPriceRow } from "@/lib/supabase";
+import { PriceDelta } from "@/components/PriceDelta";
 
 /** Búsquedas rápidas para Minería, Herrería y First Aid. */
 const QUICK: { term: string; tip: string }[] = [
@@ -178,7 +179,7 @@ async function Explorer({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
             </label>
           </div>
         </div>
-        <p className="text-[11px] text-faint">Los desplegables se aplican solos; los precios, al pulsar Enter o Buscar.</p>
+        <p className="text-xs text-faint">Los desplegables se aplican solos; los precios, al pulsar Enter o Buscar.</p>
       </AutoSubmitForm>
 
       <div className="scroller text-sm">
@@ -265,7 +266,7 @@ async function Explorer({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
               </Link>
             )}
           </div>
-          <p className="px-1 text-[11px] leading-relaxed text-faint">
+          <p className="px-1 text-xs leading-relaxed text-faint">
             Vendidos/día: ESTIMACIÓN a partir de las subastas que desaparecen sin caducar (sin contar las que se cancelan para rebajarlas).
             Mientras no hay una semana de datos se usan las últimas 24 h.
           </p>
@@ -316,16 +317,13 @@ function PriceRow({ row: r, houseId, lang, showTrend }: { row: LatestPriceRow; h
       >
         <Money value={r.min_buyout} className="text-[15px] font-semibold" />
         {r.real_min !== null && (
-          <p className="text-[11px] text-muted">
+          <p className="text-xs text-muted">
             real <Money value={r.real_min} />
           </p>
         )}
-        <p className="mt-0.5 flex items-center justify-end gap-1.5 text-[11px] text-muted">
+        <p className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-muted">
           {showPct && (
-            <span className={`badge ${pct! < 0 ? "border-good/40 bg-good/10 text-good" : "border-bad/40 bg-bad/10 text-bad"}`}>
-              {pct! > 0 ? "+" : "−"}
-              {Math.abs(pct!)}%
-            </span>
+            <PriceDelta pct={pct!} />
           )}
           <span className="hidden sm:inline">{r.market_7d !== null ? "normal" : "mercado"}</span>
           <Money value={r.market_7d ?? r.p15_market} className="opacity-80" />

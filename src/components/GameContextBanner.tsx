@@ -73,7 +73,7 @@ function Pill({ icon, label, sub, title, strong, link }: { icon: string; label: 
       </span>
       <span className="min-w-0 leading-tight">
         <span className={`block text-sm font-semibold ${strong ? "text-gold" : ""}`}>{label}</span>
-        <span className={`block max-w-[11rem] truncate text-[11px] ${link ? "text-gold/80" : "text-muted"}`}>{sub}</span>
+        <span className={`block max-w-[11rem] truncate text-xs ${link ? "text-gold/80" : "text-muted"}`}>{sub}</span>
       </span>
     </span>
   );

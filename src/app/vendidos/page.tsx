@@ -147,7 +147,7 @@ async function Ranking({ searchParams }: Pick<PageProps<"/vendidos">, "searchPar
               </Link>
             )}
           </div>
-          <p className="px-1 text-[11px] leading-relaxed text-faint">
+          <p className="px-1 text-xs leading-relaxed text-faint">
             Vendidos/día: ESTIMACIÓN a partir de las subastas que desaparecen sin caducar (sin contar las que se cancelan para rebajarlas). La
             API de Blizzard no da las ventas reales.
           </p>
@@ -163,7 +163,7 @@ function SellerRow({ row: r, rank, houseId, lang, byGold }: { row: LatestPriceRo
   const sold = r.sold_per_day ?? 0;
   const price = r.market_7d ?? r.p15_market;
   const goldPerDay = r.gold_per_day ?? (price !== null ? Math.round(sold * price) : null);
-  const tag = r.sold_source === "24h" && <span className="ml-1 text-[11px] font-normal text-faint">(24 h)</span>;
+  const tag = r.sold_source === "24h" && <span className="ml-1 text-xs font-normal text-faint">(24 h)</span>;
   const rotation = r.qty > 0 ? Math.round((sold / r.qty) * 100) : null;
 
   return (
@@ -202,7 +202,7 @@ function SellerRow({ row: r, rank, houseId, lang, byGold }: { row: LatestPriceRo
               <Money value={goldPerDay} />
               {tag}
             </p>
-            <p className="text-[11px] text-muted">oro/día</p>
+            <p className="text-xs text-muted">oro/día</p>
           </>
         ) : (
           <>
@@ -210,10 +210,10 @@ function SellerRow({ row: r, rank, houseId, lang, byGold }: { row: LatestPriceRo
               {units(sold)}
               {tag}
             </p>
-            <p className="text-[11px] text-muted">vendidos/día</p>
+            <p className="text-xs text-muted">vendidos/día</p>
           </>
         )}
-        <p className="mt-0.5 text-[11px] text-muted">
+        <p className="mt-0.5 text-xs text-muted">
           a <Money value={price ?? r.min_buyout} />
         </p>
       </div>
