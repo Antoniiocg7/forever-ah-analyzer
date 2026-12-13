@@ -12,10 +12,8 @@ import { pick } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { browserProfessions } from "@/lib/prefs";
-import { craftEconomics } from "@/lib/professions/craft";
-import { economySettings, marketData, restockSettings, toRecipeInput } from "@/lib/professions/queries";
-import { cachedProfessionSummaries, cachedRecipesFor } from "@/lib/professions/cached";
-import { restockPlan } from "@/lib/professions/restock";
+import { cachedProfessionSummaries } from "@/lib/professions/cached";
+import { restockFor } from "@/lib/opportunities";
 import { trackedHouses } from "@/lib/queries";
 
 export default function Page({ searchParams }: PageProps<"/reponer">) {
@@ -46,40 +44,27 @@ async function Restock({ searchParams }: Pick<PageProps<"/reponer">, "searchPara
   if (!isConfigured()) return <SetupNotice />;
   const sp = await searchParams;
 
-  const [houses, summaries, lang, fromBrowser, rsBase] = await Promise.all([trackedHouses(), cachedProfessionSummaries(), nameLang(), browserProfessions(), restockSettings()]);
+  const [houses, summaries, lang, fromBrowser] = await Promise.all([trackedHouses(), cachedProfessionSummaries(), nameLang(), browserProfessions()]);
   if (houses.length === 0) return <NoHousesNotice />;
   if (summaries.length === 0) return <NoRecipesNotice />;
   const house = houses.find((h) => String(h.id) === sp.house) ?? houses[0];
-  const settings = await economySettings(house.faction, fromBrowser);
 
   const known = new Set(summaries.map((p) => p.slug));
   const asked = str(sp.prof)
     .split(",")
     .filter((s) => known.has(s));
-  const professions = asked.length ? asked : settings.myProfessions.filter((s) => known.has(s));
   const budgetParam = str(sp.presupuesto);
-  const budget = budgetParam ? parseMoney(budgetParam) : null;
   const skillParam = str(sp.skill);
-  const maxSkill = skillParam && Number.isFinite(Number(skillParam)) ? Number(skillParam) : null;
   const minutesParam = str(sp.minutos);
-  const minutes = Number(minutesParam);
-  const rs = Number.isFinite(minutes) && minutes > 0 ? { ...rsBase, maxMinutes: Math.min(minutes, 600) } : rsBase;
-
-  const recipes = (await cachedRecipesFor(professions)).filter(
-    (r) => r.yields_item !== null && r.recipe_reagents.length > 0 && (maxSkill === null || (r.skill_req ?? 0) <= maxSkill),
-  );
-  const ids = new Set<number>();
-  for (const r of recipes) {
-    ids.add(r.yields_item!);
-    for (const g of r.recipe_reagents) ids.add(g.item_id);
-  }
-  const { markets, info } = await marketData(house.id, [...ids]);
-  const byId = new Map(recipes.map((r) => [r.id, r]));
-  const plan = restockPlan(
-    recipes.map((r) => ({ recipeId: r.id, yieldsQty: Number(r.yields_qty), result: craftEconomics(toRecipeInput(r), markets, new Map(), settings.cut) })),
-    rs,
+  const budget = budgetParam ? parseMoney(budgetParam) : null;
+  const { plan, info, byId, rs, rsBase, professions: chosen, settings } = await restockFor(house, {
+    browserProfessions: fromBrowser,
+    professions: asked,
     budget,
-  );
+    maxSkill: skillParam && Number.isFinite(Number(skillParam)) ? Number(skillParam) : null,
+    minutes: Number(minutesParam),
+  });
+  const professions = chosen.filter((s) => known.has(s));
   const names = new Map(summaries.map((p) => [p.slug, pick(p.name, p.name_es, lang) ?? p.name]));
 
   const href = (over: Record<string, string | number | null>) => {

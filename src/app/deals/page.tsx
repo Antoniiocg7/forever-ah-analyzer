@@ -13,7 +13,6 @@ import { CATEGORY_LABEL, categorize, gameContext, investAdvice as adviceFor, typ
 import {
   calendarEvents,
   dealSettings,
-  flipCandidates,
   hoursSince,
   itemsBasic,
   latestRows,
@@ -32,13 +31,14 @@ import { pick, type Lang } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { ACTIVITY_CLASS, ACTIVITY_LABEL } from "@/lib/pricing/activity";
-import { DEAL_DEFAULTS, scoreDeal, type Deal } from "@/lib/pricing/deals";
+import { DEAL_DEFAULTS, type Deal } from "@/lib/pricing/deals";
 import { adminTokenRequired } from "@/lib/admin";
 import { eventAdvice } from "@/lib/seasonal";
 import { pastUplifts, seasonalEvents, type SeasonalEvent } from "@/lib/seasonal-queries";
 import { addEventDate, addEventItem, confirmEventItem, removeEventItem } from "./event-actions";
 import { DEFAULT_RESET } from "@/lib/pricing/reset";
 import { trackedHouses } from "@/lib/queries";
+import { topFlips } from "@/lib/opportunities";
 import type { LatestPriceRow } from "@/lib/supabase";
 
 const TABS = {
@@ -163,19 +163,9 @@ async function FlipList({
   sort: FlipSort;
   sortHref: (s: FlipSort) => string;
 }) {
-  const lang = await nameLang();
-  const s = await dealSettings(faction);
-  const rows = (await flipCandidates(houseId, s))
-    .map((r) => ({
-      r,
-      deal: scoreDeal(
-        { min: r.min_buyout, market7d: r.market_7d, soldPerDay: r.sold_per_day, qty: r.qty, vendorSell: r.vendor_sell, dealUnits: r.deal_units, dealCost: r.deal_cost },
-        s,
-      ),
-    }))
-    .filter((x): x is { r: LatestPriceRow; deal: NonNullable<typeof x.deal> } => x.deal !== null)
-    .sort((a, b) => b.deal.depthProfit - a.deal.depthProfit)
-    .slice(0, 40)
+  const [lang, top] = await Promise.all([nameLang(), topFlips(houseId, faction)]);
+  const s = top.settings;
+  const rows = [...top.rows]
     // Se eligen los 40 que más dejan y luego se ordenan como pidas.
     .sort((a, b) => FLIP_SORTS[sort](a.deal) - FLIP_SORTS[sort](b.deal) || b.deal.depthProfit - a.deal.depthProfit);
   const columns: Column[] = [
