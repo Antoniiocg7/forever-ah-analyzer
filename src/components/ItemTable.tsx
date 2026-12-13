@@ -11,6 +11,8 @@ export type Column = {
   /** Enlace que ordena por esta columna (si se puede). */
   sortHref?: string;
   active?: boolean;
+  /** Sentido del orden activo (por defecto, de mayor a menor). */
+  dir?: "asc" | "desc";
   title?: string;
 };
 
@@ -54,7 +56,7 @@ function HeaderCell({ col }: { col: Column }) {
   return (
     <Link href={col.sortHref} scroll={false} className={`${cls} underline-offset-2 hover:text-fg hover:underline`} title={col.title ?? `Ordenar por ${col.label.toLowerCase()}`} aria-current={col.active ? "true" : undefined}>
       {col.label}
-      {col.active && <span aria-hidden> ↓</span>}
+      {col.active && <span aria-hidden> {col.dir === "asc" ? "↑" : "↓"}</span>}
     </Link>
   );
 }
