@@ -7,7 +7,8 @@ import { isConfigured } from "@/lib/env";
 import { pick } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
 import { browserProfessions } from "@/lib/prefs";
-import { economySettings, professionSummaries } from "@/lib/professions/queries";
+import { economySettings } from "@/lib/professions/queries";
+import { cachedProfessionSummaries } from "@/lib/professions/cached";
 import { saveMyProfessions } from "./actions";
 
 export default function Page({ searchParams }: PageProps<"/professions">) {
@@ -22,6 +23,16 @@ export default function Page({ searchParams }: PageProps<"/professions">) {
           "Entra en una profesión para ver sus recetas ordenadas por beneficio. Toca una receta para ver sus materiales y precios.",
           "Para subir de nivel, entra en la profesión y pulsa “Planificar subida”: te da la ruta más barata y la lista de la compra.",
         ]}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link href="/reponer" className="btn-ghost text-sm">
+              Qué fabricar hoy →
+            </Link>
+            <Link href="/transformar" className="btn-ghost text-sm">
+              ¿Transformar o vender? →
+            </Link>
+          </div>
+        }
       />
       <Suspense fallback={<Loading />}>
         <Professions searchParams={searchParams} />
@@ -33,7 +44,7 @@ export default function Page({ searchParams }: PageProps<"/professions">) {
 async function Professions({ searchParams }: Pick<PageProps<"/professions">, "searchParams">) {
   await connection();
   if (!isConfigured()) return <SetupNotice />;
-  const [sp, summaries, settings, lang] = await Promise.all([searchParams, professionSummaries(), browserProfessions().then((b) => economySettings("alliance", b)), nameLang()]);
+  const [sp, summaries, settings, lang] = await Promise.all([searchParams, cachedProfessionSummaries(), browserProfessions().then((b) => economySettings("alliance", b)), nameLang()]);
   const all = summaries.map((p) => ({ ...p, name: pick(p.name, p.name_es, lang) ?? p.name }));
   if (all.length === 0) return <NoRecipesNotice />;
   const mine = settings.myProfessions;

@@ -1,10 +1,6 @@
 import type { Slot } from "./wishlist";
 import { supabaseAdmin, type LatestPriceRow } from "./supabase";
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
+import { unwrap } from "./db";
 
 export type WishRow = {
   item_id: number;

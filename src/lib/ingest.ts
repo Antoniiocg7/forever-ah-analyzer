@@ -7,22 +7,13 @@ import { detectResets, resetStatus, type DetectedReset } from "./pricing/market-
 import { detectBait } from "./pricing/reset";
 import { decodeState, encodeState, estimateListings, estimateSales, toCompact } from "./pricing/sales";
 import { REFERENCE_ITEMS } from "./reference-items";
+import { chunks, must } from "./db";
+
+export { chunks, must };
 
 const CHUNK = 1000;
 const MAX_NEW_ITEMS_PER_RUN = 3000;
 const MAX_ICONS_PER_RUN = 2000;
-
-export function chunks<T>(arr: T[], size: number): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-  return out;
-}
-
-export async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw new Error(error.message);
-  return data;
-}
 
 export async function logError(db: SupabaseClient, houseId: number | null, stage: string, err: unknown) {
   const message = err instanceof Error ? err.message : String(err);
@@ -165,8 +156,6 @@ export async function ingestHouse(
     });
     for (const part of chunks(latest, CHUNK)) await must(db.from("item_prices_latest").upsert(part));
     await must(db.from("item_prices_latest").delete().eq("house_id", houseId).neq("snapshot_id", snapshot.id));
-    // Ventas de las últimas 24 h (para mostrar ventas/día sin esperar a la media semanal).
-    await must(db.rpc("refresh_recent_sales", { p_house: houseId }));
 
     await must(
       db.from("house_state").upsert({
@@ -179,6 +168,14 @@ export async function ingestHouse(
     );
     snapshotId = null; // completo: ya no hay que deshacer nada
     await must(db.from("houses").update({ auction_count: listings.length }).eq("id", houseId));
+
+    // Ventas de las últimas 24 h (para mostrar ventas/día sin esperar a la media semanal). Va después
+    // de cerrar el snapshot: si falla, la hora de precios ya está guardada y se recalcula en la próxima.
+    try {
+      await must(db.rpc("refresh_recent_sales", { p_house: houseId }));
+    } catch (err) {
+      await logError(db, houseId, "recent-sales", err);
+    }
 
     // Resets de otros: se guardan los nuevos y se actualiza si los abiertos aguantan. Un fallo aquí
     // no debe romper la ingesta.

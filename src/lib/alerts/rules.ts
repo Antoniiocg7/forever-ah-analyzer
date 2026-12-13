@@ -18,9 +18,9 @@ export type AlertSettings = {
 export const DEFAULT_ALERTS: AlertSettings = { enabled: true, minDealProfit: 50000, maxPerRun: 5, dailyHour: 9, lang: "en", leveling: [] };
 
 /** Horas de antispam por tipo (CLAUDE.md: como mucho una alerta por objeto cada 6 h). */
-export const COOLDOWN_HOURS = { deal: 6, watch: 6, leveling: 24, reset: 12, event: 72, wish: 24 } as const;
+export const COOLDOWN_HOURS = { deal: 6, watch: 6, leveling: 24, reset: 12, event: 72, wish: 24, undercut: 6 } as const;
 
-export type Alert = { key: string; kind: "deal" | "watch" | "leveling" | "reset" | "event" | "wish" | "digest" | "test"; itemId?: number; html: string };
+export type Alert = { key: string; kind: "deal" | "watch" | "leveling" | "reset" | "event" | "wish" | "undercut" | "digest" | "test"; itemId?: number; html: string };
 
 export type DealCandidate = {
   itemId: number;
@@ -31,6 +31,8 @@ export type DealCandidate = {
   cost: number;
   depthProfit: number;
   soldPerDay: number;
+  /** Precio máximo por unidad al que sigue compensando. */
+  maxBuy?: number;
 };
 
 export type WatchCandidate = { itemId: number; name: string; target: number; direction: "below" | "above"; min: number | null };
@@ -51,8 +53,25 @@ export function dealAlerts(deals: DealCandidate[], s: AlertSettings, recent: Rea
       itemId: d.itemId,
       html:
         `💰 <b>Chollo</b>: ${link(base, `/item/${d.itemId}`, d.name)}\n` +
-        `Compra ${d.units} por ${formatMoney(d.cost)} (desde ${formatMoney(d.min)}) y revende a ${formatMoney(d.market7d)}.\n` +
+        `Compra ${d.units} por ${formatMoney(d.cost)} (desde ${formatMoney(d.min)}${d.maxBuy ? `, no pagues más de ${formatMoney(d.maxBuy)}/ud` : ""}) y revende a ${formatMoney(d.market7d)}.\n` +
         `Beneficio estimado: <b>+${formatMoney(d.depthProfit)}</b> · ≈${d.soldPerDay} vendidos/día`,
+    }));
+}
+
+export type UndercutCandidate = { itemId: number; name: string; qty: number; myPrice: number; currentMin: number; suggested: number | null };
+
+/** Alguien ha publicado más barato que una subasta tuya (según tu libro de AHledger). */
+export function undercutAlerts(items: UndercutCandidate[], recent: ReadonlySet<string>, base: string): Alert[] {
+  return items
+    .filter((u) => u.currentMin < u.myPrice && !recent.has(`undercut:${u.itemId}`))
+    .map((u) => ({
+      key: `undercut:${u.itemId}`,
+      kind: "undercut",
+      itemId: u.itemId,
+      html:
+        `✂️ Te han rebajado ${link(base, `/item/${u.itemId}`, u.name)} (${u.qty} uds)\n` +
+        `Tú: ${formatMoney(u.myPrice)} · ahora: <b>${formatMoney(u.currentMin)}</b>` +
+        (u.suggested !== null ? ` · vuelve a publicar a ${formatMoney(u.suggested)}` : ""),
     }));
 }
 

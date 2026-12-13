@@ -2,13 +2,9 @@ import type { GameEvent } from "./calendar";
 import type { DealSettings } from "./pricing/deals";
 import { bestReset, DEFAULT_RESET, type Ladder, type Reset } from "./pricing/reset";
 import { supabaseAdmin, type LatestPriceRow } from "./supabase";
+import { unwrap } from "./db";
 
 const PAGE = 1000;
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
 
 /** Ajustes de chollos: umbrales, comisión de la casa y depósito, desde `settings`. */
 export async function dealSettings(faction: string): Promise<DealSettings & { cutConfirmed: boolean }> {
@@ -24,6 +20,9 @@ export async function dealSettings(faction: string): Promise<DealSettings & { cu
     minSoldPerDay: typeof deals.min_sold_per_day === "number" ? deals.min_sold_per_day : 5,
     minMarket: typeof deals.min_market === "number" ? deals.min_market : 10000,
     deposit: (get("deposit") as DealSettings["deposit"]) ?? { deposit_min: 100, pct: { "24": 0.6 } },
+    sellDays: typeof deals.sell_days === "number" ? deals.sell_days : undefined,
+    share: typeof deals.share === "number" ? deals.share : undefined,
+    minMargin: typeof deals.min_margin === "number" ? deals.min_margin : undefined,
   };
 }
 

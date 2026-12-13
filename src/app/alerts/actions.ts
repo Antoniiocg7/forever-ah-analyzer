@@ -7,18 +7,13 @@ import { MAX_SKILL } from "@/lib/professions/leveling";
 import { parseMoney } from "@/lib/money";
 import { supabaseAdmin } from "@/lib/supabase";
 import { sendTelegram } from "@/lib/telegram";
+import { must } from "@/lib/db";
 
 const back = (path: string, msg: string) => redirect(`${path}${path.includes("?") ? "&" : "?"}msg=${msg}`);
 const safePath = (v: FormDataEntryValue | null, fallback: string) => {
   const s = String(v ?? "");
   return s.startsWith("/") && !s.startsWith("//") ? s : fallback;
 };
-
-async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw new Error(error.message);
-  return data;
-}
 
 export async function saveAlertSettings(formData: FormData) {
   if (!adminTokenOk(String(formData.get("token") ?? ""))) back("/alerts", "token");

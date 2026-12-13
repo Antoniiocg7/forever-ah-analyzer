@@ -10,7 +10,8 @@ import { isConfigured } from "@/lib/env";
 import { pick } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
 import { formatMoney } from "@/lib/money";
-import { marketData, professionSummaries } from "@/lib/professions/queries";
+import { marketData } from "@/lib/professions/queries";
+import { cachedProfessionSummaries } from "@/lib/professions/cached";
 import { trackedHouses } from "@/lib/queries";
 import { supabaseAdmin } from "@/lib/supabase";
 import { removeWatch, saveAlertSettings, sendTestAlert } from "./actions";
@@ -58,7 +59,7 @@ async function Alerts({ searchParams }: Pick<PageProps<"/alerts">, "searchParams
   const [sp, { settings: s, chatId }, professions, houses, lang, watchRows, sentRows] = await Promise.all([
     searchParams,
     alertConfig(db),
-    professionSummaries(),
+    cachedProfessionSummaries(),
     trackedHouses(),
     nameLang(),
     db.from("watchlist").select("item_id, target_price, direction").order("created_at"),

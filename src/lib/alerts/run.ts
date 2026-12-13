@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { categorize, gameContext, investAdvice } from "../calendar";
 import { calendarEvents, dealSettings, flipCandidates, latestRows, marketableItems, itemsBasic, recentResets } from "../deals-queries";
 import { pick } from "../lang";
+import type { LedgerRow } from "../ledger-stats";
 import { scoreDeal } from "../pricing/deals";
+import { openAuctions, undercutStatus } from "../pricing/post";
 import { eventAdvice } from "../seasonal";
 import { seasonalEvents } from "../seasonal-queries";
 import { wishlist } from "../wishlist-queries";
@@ -20,20 +22,16 @@ import {
   digestKeyDue,
   levelingAlerts,
   resetAlerts,
+  undercutAlerts,
   watchAlerts,
   type Alert,
   type AlertSettings,
   type DealCandidate,
   type LevelingCandidate,
 } from "./rules";
+import { must } from "../db";
 
 export const PUBLIC_URL = process.env.PUBLIC_URL ?? "https://forever-ah-analyzer.vercel.app";
-
-async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw new Error(error.message);
-  return data;
-}
 
 export async function alertConfig(db: SupabaseClient): Promise<{ settings: AlertSettings; chatId: string | null }> {
   const rows = await must(db.from("settings").select("key, value").in("key", ["alerts", "telegram_chat_id"]));
@@ -148,10 +146,11 @@ export async function runAlerts(db: SupabaseClient, now = new Date()): Promise<A
       name: pick(r.name_en, r.name_es, s.lang) ?? `#${r.item_id}`,
       min: r.min_buyout,
       market7d: r.market_7d,
-      units: r.deal_units || 1,
-      cost: r.deal_units ? r.deal_cost : r.min_buyout,
+      units: d.buyUnits,
+      cost: d.buyCost,
       depthProfit: d.depthProfit,
       soldPerDay: r.sold_per_day,
+      maxBuy: d.maxBuyPrice,
     });
   }
 
@@ -186,7 +185,30 @@ export async function runAlerts(db: SupabaseClient, now = new Date()): Promise<A
     };
   });
 
+  // Tus subastas (libro de AHledger, últimas 24 h) que alguien ha rebajado.
+  const ledger = ((await must(db.from("my_ledger").select("at, kind, item_id, name, qty, price, cut, deposit").gte("at", new Date(now.getTime() - 86_400_000).toISOString()))) ??
+    []) as LedgerRow[];
+  const open = openAuctions(ledger.map((r) => ({ ...r, price: Number(r.price) })), now);
+  const openRows = await latestRows(house.id, [...new Set(open.map((a) => a.itemId))]);
+  const undercuts = open.flatMap((a) => {
+    const r = openRows.get(a.itemId);
+    const st = undercutStatus(a, r ? { min: r.min_buyout, realMin: r.real_min, market7d: r.market_7d } : undefined);
+    if (st.kind !== "undercut") return [];
+    const sug = st.suggestion;
+    return [
+      {
+        itemId: a.itemId,
+        name: pick(r?.name_en, r?.name_es, s.lang) ?? a.name ?? `#${a.itemId}`,
+        qty: a.qty,
+        myPrice: a.unitPrice,
+        currentMin: st.currentMin,
+        suggested: "price" in sug ? sug.price : null,
+      },
+    ];
+  });
+
   const alerts: Alert[] = [
+    ...undercutAlerts(undercuts, recent, PUBLIC_URL),
     ...watchAlerts(watched, recent, PUBLIC_URL),
     ...dealAlerts(deals, s, recent, PUBLIC_URL),
     ...levelingAlerts(leveling, recent, PUBLIC_URL),

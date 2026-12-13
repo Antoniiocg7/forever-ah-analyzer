@@ -30,7 +30,7 @@ import { pick, type Lang } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { ACTIVITY_CLASS, ACTIVITY_LABEL } from "@/lib/pricing/activity";
-import { scoreDeal } from "@/lib/pricing/deals";
+import { DEAL_DEFAULTS, scoreDeal } from "@/lib/pricing/deals";
 import { adminTokenRequired } from "@/lib/admin";
 import { eventAdvice } from "@/lib/seasonal";
 import { pastUplifts, seasonalEvents, type SeasonalEvent } from "@/lib/seasonal-queries";
@@ -156,7 +156,10 @@ async function FlipList({ houseId, faction }: { houseId: number; faction: string
       <p className="flex items-center gap-1 text-xs text-muted">
         Ordenados por lo que ganas en total
         <Hint label="Cómo leer cada chollo">
-          <b>Compra X uds por Y</b>: unidades que están baratas (≤ 85% de su precio normal) y lo que cuestan todas juntas.
+          <b>Compra X uds por Y</b>: unidades baratas (≤ 85% de su precio normal) que te da tiempo a revender: como mucho lo que venderías
+          en {s.sellDays ?? DEAL_DEFAULTS.sellDays} días llevándote el {Math.round((s.share ?? DEAL_DEFAULTS.share) * 100)}% de las ventas.
+          <br />
+          <b>Hasta X/ud</b>: precio máximo al que te sigue compensando (deja un {Math.round((s.minMargin ?? DEAL_DEFAULTS.minMargin) * 100)}% de margen). Por encima, no compres.
           <br />
           <b>Revende a</b>: su precio normal (mediana de 7 días). <b>/ud</b>: lo que ganas por unidad tras la comisión.
           <br />
@@ -185,9 +188,10 @@ async function FlipList({ houseId, faction }: { houseId: number; faction: string
                   </div>
                 </div>
                 <p className="text-xs text-muted">
-                  Compra {r.deal_units > 0 ? `${r.deal_units} uds por ${formatMoney(r.deal_cost)}` : `1 ud a ${formatMoney(r.min_buyout)}`} · revende a{" "}
-                  {formatMoney(r.market_7d)} · +{formatMoney(deal.profitPerUnit)}/ud · ≈{r.sold_per_day} vendidos/día
-                  {deal.daysToSell !== null && deal.daysToSell > 1 && ` · ${Math.ceil(deal.daysToSell)} días en venderlo todo`}
+                  Compra {deal.buyUnits} {deal.buyUnits === 1 ? "ud" : "uds"} por {formatMoney(deal.buyCost)}
+                  {deal.availableUnits > deal.buyUnits && ` (hay ${deal.availableUnits} baratas)`} · <b className="text-fg">hasta {formatMoney(deal.maxBuyPrice)}/ud</b> ·
+                  revende a {formatMoney(r.market_7d)} · +{formatMoney(deal.profitPerUnit)}/ud · ≈{r.sold_per_day} vendidos/día
+                  {deal.daysToSell !== null && deal.daysToSell > 1 && ` · ~${Math.ceil(deal.daysToSell)} días en venderlas`}
                 </p>
               </Link>
             </li>
@@ -196,7 +200,8 @@ async function FlipList({ houseId, faction }: { houseId: number; faction: string
       )}
       <p className="text-xs text-muted">
         <b>Cómo se calcula</b>: beneficio = revender a la mediana de 7 días menos la comisión del {Math.round(s.cut * 100)}%, menos el depósito de 24 h por la
-        probabilidad de no venderse. “Compra X uds” son las que están a ≤85% de la mediana. Las ventas son estimadas.
+        probabilidad de no venderse, solo con las unidades que te da tiempo a revender. Los días y tu cuota de ventas son supuestos
+        configurables (ajustes “deals”: sell_days, share, min_margin). Las ventas son estimadas.
       </p>
     </>
   );

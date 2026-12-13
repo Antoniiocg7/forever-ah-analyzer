@@ -1,9 +1,5 @@
 import { supabaseAdmin, type HouseRow, type LatestPriceRow } from "./supabase";
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
+import { unwrap } from "./db";
 
 export async function allHouses(): Promise<HouseRow[]> {
   return unwrap(await supabaseAdmin().from("houses").select("*").order("id"));

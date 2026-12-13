@@ -1,10 +1,6 @@
 import { eventTiming, pastUplift, type EventTiming, type Occurrence } from "./seasonal";
 import { supabaseAdmin } from "./supabase";
-
-function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
-  return res.data as T;
-}
+import { unwrap } from "./db";
 
 export type SeasonalItem = { item_id: number; qty: number | null; note: string | null; confirmed: boolean };
 export type SeasonalEvent = {

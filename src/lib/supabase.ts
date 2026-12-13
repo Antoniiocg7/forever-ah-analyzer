@@ -5,6 +5,8 @@ let client: SupabaseClient | null = null;
 
 /** Cliente con la service key. Solo para servidor y scripts: nunca lo importes en un componente cliente. */
 export function supabaseAdmin(): SupabaseClient {
+  // Guarda: si por error acabara en el navegador, mejor fallar que exponer la service key.
+  if (typeof window !== "undefined") throw new Error("supabaseAdmin() solo puede usarse en el servidor");
   if (!client) {
     const env = supabaseEnv();
     client = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
