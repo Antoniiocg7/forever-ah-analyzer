@@ -24,6 +24,9 @@ export async function dealSettings(faction: string): Promise<DealSettings & { cu
     minSoldPerDay: typeof deals.min_sold_per_day === "number" ? deals.min_sold_per_day : 5,
     minMarket: typeof deals.min_market === "number" ? deals.min_market : 10000,
     deposit: (get("deposit") as DealSettings["deposit"]) ?? { deposit_min: 100, pct: { "24": 0.6 } },
+    sellDays: typeof deals.sell_days === "number" ? deals.sell_days : undefined,
+    share: typeof deals.share === "number" ? deals.share : undefined,
+    minMargin: typeof deals.min_margin === "number" ? deals.min_margin : undefined,
   };
 }
 

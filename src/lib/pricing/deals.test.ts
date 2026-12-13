@@ -31,7 +31,28 @@ describe("scoreDeal", () => {
     expect(d.profitPerUnit).toBe(23500);
     // 3 × (95000 − 1500) − 210000 = 70500
     expect(d.depthProfit).toBe(70500);
-    expect(d.daysToSell).toBeCloseTo(3 / 20);
+    expect(d.buyUnits).toBe(3);
+    // te llevas 1/4 de 20 ventas al día = 5/día
+    expect(d.daysToSell).toBeCloseTo(3 / 5);
+    // (95000 − 1500) × 0,9
+    expect(d.maxBuyPrice).toBe(84150);
+  });
+
+  it("no cuenta más unidades de las que podrías revender a tiempo", () => {
+    // 200 baratas, pero 20 ventas/día × 3 días × 25% = 15
+    const d = scoreDeal({ ...base, dealUnits: 200, dealCost: 200 * 70000 }, settings)!;
+    expect(d.availableUnits).toBe(200);
+    expect(d.buyUnits).toBe(15);
+    expect(d.buyCost).toBe(15 * 70000);
+    expect(d.depthProfit).toBe(15 * (95000 - 1500) - 15 * 70000);
+    // con más días y más cuota, compra más
+    expect(scoreDeal({ ...base, dealUnits: 200, dealCost: 200 * 70000 }, { ...settings, sellDays: 7, share: 0.5 })!.buyUnits).toBe(70);
+  });
+
+  it("descarta si el precio pasa del máximo que deja el margen mínimo", () => {
+    // máximo 84150: a 86000 aún gana algo, pero menos del 10%
+    expect(scoreDeal({ ...base, min: 86000, dealUnits: 0, dealCost: 0 }, settings)).toBeNull();
+    expect(scoreDeal({ ...base, min: 86000, dealUnits: 0, dealCost: 0 }, { ...settings, minMargin: 0 })).not.toBeNull();
   });
 
   it("descarta lo que no se vende, lo barato de por sí y lo que no compensa tras la comisión", () => {

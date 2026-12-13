@@ -148,10 +148,11 @@ export async function runAlerts(db: SupabaseClient, now = new Date()): Promise<A
       name: pick(r.name_en, r.name_es, s.lang) ?? `#${r.item_id}`,
       min: r.min_buyout,
       market7d: r.market_7d,
-      units: r.deal_units || 1,
-      cost: r.deal_units ? r.deal_cost : r.min_buyout,
+      units: d.buyUnits,
+      cost: d.buyCost,
       depthProfit: d.depthProfit,
       soldPerDay: r.sold_per_day,
+      maxBuy: d.maxBuyPrice,
     });
   }
 

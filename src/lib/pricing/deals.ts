@@ -44,7 +44,18 @@ export type DealSettings = {
   minSoldPerDay: number;
   minMarket: number;
   deposit: { deposit_min: number; pct: Record<string, number> };
+  /**
+   * SUPUESTOS configurables en `settings.deals` para no comprar más de lo que puedes vender:
+   * - sellDays: días que estás dispuesto a tardar en revender (por defecto 3).
+   * - share: parte de las ventas diarias que te llevarías tú compitiendo con el resto (por defecto 0,25).
+   * - minMargin: margen mínimo sobre lo que sacas al revender para que compense el riesgo (por defecto 0,1).
+   */
+  sellDays?: number;
+  share?: number;
+  minMargin?: number;
 };
+
+export const DEAL_DEFAULTS = { sellDays: 3, share: 0.25, minMargin: 0.1 } as const;
 
 export type DealInput = {
   min: number;
@@ -65,13 +76,22 @@ export type Deal = {
   /** Probabilidad de que no se venda en 24 h (ventas/día frente al stock). */
   pNoSale: number;
   deposit: number;
-  /** Días que tardarías en vender las unidades del chollo al ritmo actual. */
+  /** Días que tardarías en vender las unidades a comprar si te llevas tu parte de las ventas. */
   daysToSell: number | null;
+  /** Unidades a comprar: las baratas, pero no más de las que venderías en `sellDays` con tu parte (`share`). */
+  buyUnits: number;
+  /** Lo que cuestan esas unidades (aprox.: precio medio de las baratas; las primeras son aún más baratas). */
+  buyCost: number;
+  /** Unidades baratas que hay en total (antes del límite de liquidez). */
+  availableUnits: number;
+  /** Precio máximo por unidad para que siga compensando (deja el margen mínimo tras comisión y depósito). */
+  maxBuyPrice: number;
 };
 
 /**
  * Puntuación de un chollo para comprar y revender (CLAUDE.md, Fase 2). null si no cumple:
- * mercado de 7 días ≥ minMarket, ventas ≥ minSoldPerDay, y que salga a cuenta tras comisión y depósito.
+ * mercado de 7 días ≥ minMarket, ventas ≥ minSoldPerDay, y que salga a cuenta tras comisión, depósito
+ * y el margen mínimo. El beneficio total solo cuenta las unidades que podrías revender a tiempo.
  * - discount = 1 − mínimo / mediana 7 días
  * - profitPerUnit = mediana × (1 − comisión) − mínimo − depósito(24 h) × prob. de no venderse
  */
@@ -87,8 +107,30 @@ export function scoreDeal(d: DealInput, s: DealSettings): Deal | null {
   const profitPerUnit = Math.round(net - d.min - deposit * pNoSale);
   if (profitPerUnit <= 0) return null;
 
-  const units = d.dealUnits > 0 ? d.dealUnits : 1;
-  const cost = d.dealUnits > 0 ? d.dealCost : d.min;
-  const depthProfit = Math.round(units * (net - deposit * pNoSale) - cost);
-  return { discount, profitPerUnit, depthProfit, pNoSale, deposit, daysToSell: units / d.soldPerDay };
+  const sellDays = s.sellDays ?? DEAL_DEFAULTS.sellDays;
+  const share = s.share ?? DEAL_DEFAULTS.share;
+  const minMargin = s.minMargin ?? DEAL_DEFAULTS.minMargin;
+  const perUnitBack = net - deposit * pNoSale;
+  const maxBuyPrice = Math.floor(perUnitBack * (1 - minMargin));
+  if (d.min > maxBuyPrice) return null;
+
+  const availableUnits = d.dealUnits > 0 ? d.dealUnits : 1;
+  const avgPrice = d.dealUnits > 0 ? d.dealCost / d.dealUnits : d.min;
+  const sellable = Math.max(1, Math.floor(d.soldPerDay * sellDays * share));
+  const buyUnits = Math.min(availableUnits, sellable);
+  const buyCost = Math.round(buyUnits * avgPrice);
+  const depthProfit = Math.round(buyUnits * perUnitBack - buyCost);
+  if (depthProfit <= 0) return null;
+  return {
+    discount,
+    profitPerUnit,
+    depthProfit,
+    pNoSale,
+    deposit,
+    daysToSell: buyUnits / (d.soldPerDay * share),
+    buyUnits,
+    buyCost,
+    availableUnits,
+    maxBuyPrice,
+  };
 }

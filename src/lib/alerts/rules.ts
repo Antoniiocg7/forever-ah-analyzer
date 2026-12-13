@@ -31,6 +31,8 @@ export type DealCandidate = {
   cost: number;
   depthProfit: number;
   soldPerDay: number;
+  /** Precio máximo por unidad al que sigue compensando. */
+  maxBuy?: number;
 };
 
 export type WatchCandidate = { itemId: number; name: string; target: number; direction: "below" | "above"; min: number | null };
@@ -51,7 +53,7 @@ export function dealAlerts(deals: DealCandidate[], s: AlertSettings, recent: Rea
       itemId: d.itemId,
       html:
         `💰 <b>Chollo</b>: ${link(base, `/item/${d.itemId}`, d.name)}\n` +
-        `Compra ${d.units} por ${formatMoney(d.cost)} (desde ${formatMoney(d.min)}) y revende a ${formatMoney(d.market7d)}.\n` +
+        `Compra ${d.units} por ${formatMoney(d.cost)} (desde ${formatMoney(d.min)}${d.maxBuy ? `, no pagues más de ${formatMoney(d.maxBuy)}/ud` : ""}) y revende a ${formatMoney(d.market7d)}.\n` +
         `Beneficio estimado: <b>+${formatMoney(d.depthProfit)}</b> · ≈${d.soldPerDay} vendidos/día`,
     }));
 }
