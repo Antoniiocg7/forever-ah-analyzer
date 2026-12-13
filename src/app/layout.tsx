@@ -6,6 +6,7 @@ import { LangToggle, LangToggleView } from "@/components/LangToggle";
 import { Logo } from "@/components/Logo";
 import { BottomNav, BottomNavFallback, TopNav, TopNavFallback } from "@/components/Nav";
 import "./globals.css";
+import { GlobalSearch } from "@/components/GlobalSearch";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -28,14 +29,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Logo
               subtitle={
                 <>
-                  EU · Alianza ·{" "}
+                  <span className="hidden sm:inline">EU · Alianza · </span>
                   <Suspense fallback={<span>PvP</span>}>
                     <IngestStatus />
                   </Suspense>
                 </>
               }
             />
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 lg:gap-3">
+              <GlobalSearch />
               <Suspense fallback={<TopNavFallback />}>
                 <TopNav />
               </Suspense>
