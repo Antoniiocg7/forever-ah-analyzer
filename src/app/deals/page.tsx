@@ -5,13 +5,14 @@ import { GameContextBanner } from "@/components/GameContextBanner";
 import { Hint } from "@/components/Hint";
 import { HouseTabs } from "@/components/HouseTabs";
 import { ItemIcon } from "@/components/ItemIcon";
+import { ItemTable, ItemTableRow, type Column } from "@/components/ItemTable";
+import { PriceDelta } from "@/components/PriceDelta";
 import { Loading, NoHousesNotice, SetupNotice } from "@/components/notices";
 import { PageIntro } from "@/components/PageIntro";
 import { CATEGORY_LABEL, categorize, gameContext, investAdvice as adviceFor, type Advice, type Category } from "@/lib/calendar";
 import {
   calendarEvents,
   dealSettings,
-  flipCandidates,
   hoursSince,
   itemsBasic,
   latestRows,
@@ -30,13 +31,15 @@ import { pick, type Lang } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
 import { formatMoney, parseMoney } from "@/lib/money";
 import { ACTIVITY_CLASS, ACTIVITY_LABEL } from "@/lib/pricing/activity";
-import { DEAL_DEFAULTS, scoreDeal } from "@/lib/pricing/deals";
+import { DEAL_DEFAULTS, type Deal } from "@/lib/pricing/deals";
 import { adminTokenRequired } from "@/lib/admin";
 import { eventAdvice } from "@/lib/seasonal";
 import { pastUplifts, seasonalEvents, type SeasonalEvent } from "@/lib/seasonal-queries";
 import { addEventDate, addEventItem, confirmEventItem, removeEventItem } from "./event-actions";
 import { DEFAULT_RESET } from "@/lib/pricing/reset";
-import { trackedHouses } from "@/lib/queries";
+import { marketSparks, trackedHouses } from "@/lib/queries";
+import { Sparkline } from "@/components/Sparkline";
+import { topFlips } from "@/lib/opportunities";
 import type { LatestPriceRow } from "@/lib/supabase";
 
 const TABS = {
@@ -123,7 +126,14 @@ async function Deals({ searchParams }: Pick<PageProps<"/deals">, "searchParams">
         ))}
       </div>
       <p className="text-sm text-muted">{TABS[tab].desc}</p>
-      {tab === "flip" && <FlipList houseId={house.id} faction={house.faction} />}
+      {tab === "flip" && (
+        <FlipList
+          houseId={house.id}
+          faction={house.faction}
+          sort={typeof sp.orden === "string" && sp.orden in FLIP_SORTS ? (sp.orden as FlipSort) : "total"}
+          sortHref={(o) => `${href({})}&orden=${o}`}
+        />
+      )}
       {tab === "reset" && <ResetList houseId={house.id} faction={house.faction} budget={budget} budgetParam={budgetParam} kind={kind} />}
       {tab === "others" && <OthersList houseId={house.id} />}
       {tab === "vendor" && <VendorList houseId={house.id} />}
@@ -135,26 +145,45 @@ async function Deals({ searchParams }: Pick<PageProps<"/deals">, "searchParams">
 
 // ---------------------------------------------------------------------------------------------
 
-async function FlipList({ houseId, faction }: { houseId: number; faction: string }) {
-  const lang = await nameLang();
-  const s = await dealSettings(faction);
-  const rows = (await flipCandidates(houseId, s))
-    .map((r) => ({
-      r,
-      deal: scoreDeal(
-        { min: r.min_buyout, market7d: r.market_7d, soldPerDay: r.sold_per_day, qty: r.qty, vendorSell: r.vendor_sell, dealUnits: r.deal_units, dealCost: r.deal_cost },
-        s,
-      ),
-    }))
-    .filter((x): x is { r: LatestPriceRow; deal: NonNullable<typeof x.deal> } => x.deal !== null)
-    .sort((a, b) => b.deal.depthProfit - a.deal.depthProfit)
-    .slice(0, 40);
+const FLIP_SORTS = {
+  total: (d: Deal) => -d.depthProfit,
+  unidad: (d: Deal) => -d.profitPerUnit,
+  descuento: (d: Deal) => -d.discount,
+  dias: (d: Deal) => d.daysToSell ?? Infinity,
+} as const;
+type FlipSort = keyof typeof FLIP_SORTS;
+
+async function FlipList({
+  houseId,
+  faction,
+  sort,
+  sortHref,
+}: {
+  houseId: number;
+  faction: string;
+  sort: FlipSort;
+  sortHref: (s: FlipSort) => string;
+}) {
+  const [lang, top] = await Promise.all([nameLang(), topFlips(houseId, faction)]);
+  const s = top.settings;
+  const rows = [...top.rows]
+    // Se eligen los 40 que más dejan y luego se ordenan como pidas.
+    .sort((a, b) => FLIP_SORTS[sort](a.deal) - FLIP_SORTS[sort](b.deal) || b.deal.depthProfit - a.deal.depthProfit);
+  const sparks = await marketSparks(houseId, rows.map((x) => x.r.item_id));
+  const columns: Column[] = [
+    { label: "Compra", title: "Unidades que te da tiempo a revender y lo que cuestan" },
+    { label: "Hasta", title: "Precio máximo por unidad: por encima ya no compensa" },
+    { label: "Revende a", title: "Precio normal (mediana de 7 días)" },
+    { label: "Por ud", sortHref: sortHref("unidad"), active: sort === "unidad", title: "Lo que ganas por unidad tras la comisión" },
+    { label: "Días", sortHref: sortHref("dias"), active: sort === "dias", title: "Días que tardarías en venderlas todas (estimado)" },
+  ];
+  const primary: Column = { label: "Ganas", sortHref: sortHref("total"), active: sort === "total", title: "Ganancia total si compras y revendes esas unidades" };
 
   return (
     <>
       {!s.cutConfirmed && <p className="card text-sm text-bad">La comisión de esta casa está sin confirmar: se usa un 5% provisional.</p>}
       <p className="flex items-center gap-1 text-xs text-muted">
-        Ordenados por lo que ganas en total
+        Ordenados por {{ total: "lo que ganas en total", unidad: "lo que ganas por unidad", descuento: "descuento", dias: "lo rápido que se venden" }[sort]}
         <Hint label="Cómo leer cada chollo">
           <b>Compra X uds por Y</b>: unidades baratas (≤ 85% de su precio normal) que te da tiempo a revender: como mucho lo que venderías
           en {s.sellDays ?? DEAL_DEFAULTS.sellDays} días llevándote el {Math.round((s.share ?? DEAL_DEFAULTS.share) * 100)}% de las ventas.
@@ -173,30 +202,47 @@ async function FlipList({ houseId, faction }: { houseId: number; faction: string
           activar la descarga horaria, vuelve más tarde.
         </p>
       ) : (
-        <ul className="list">
+        <ItemTable columns={columns} primary={primary}>
           {rows.map(({ r, deal }) => (
-            <li key={r.item_id}>
-              <Link href={`/item/${r.item_id}?house=${houseId}`} className="block space-y-1 px-4 py-3 row">
-                <div className="flex items-center justify-between gap-3">
-                  <ItemTitle row={r} lang={lang} />
-                  <div className="shrink-0 text-right font-mono text-sm" title="Ganancia total si compras todas las unidades baratas y las revendes a su precio normal">
-                    <p className="text-good">
-                      +{formatMoney(deal.depthProfit)}
-                      <span className="font-sans text-xs text-muted"> ganas</span>
-                    </p>
-                    <p className="font-sans text-xs text-muted">{Math.round(deal.discount * 100)}% más barato</p>
-                  </div>
-                </div>
-                <p className="text-xs text-muted">
-                  Compra {deal.buyUnits} {deal.buyUnits === 1 ? "ud" : "uds"} por {formatMoney(deal.buyCost)}
-                  {deal.availableUnits > deal.buyUnits && ` (hay ${deal.availableUnits} baratas)`} · <b className="text-fg">hasta {formatMoney(deal.maxBuyPrice)}/ud</b> ·
-                  revende a {formatMoney(r.market_7d)} · +{formatMoney(deal.profitPerUnit)}/ud · ≈{r.sold_per_day} vendidos/día
-                  {deal.daysToSell !== null && deal.daysToSell > 1 && ` · ~${Math.ceil(deal.daysToSell)} días en venderlas`}
-                </p>
-              </Link>
-            </li>
+            <ItemTableRow
+              key={r.item_id}
+              href={`/item/${r.item_id}?house=${houseId}`}
+              icon={r.icon_url}
+              quality={r.quality}
+              name={pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}
+              tags={
+                <>
+                  <PriceDelta pct={-Math.round(deal.discount * 100)} />
+                  <Sparkline values={sparks.get(r.item_id)} />
+                  {r.activity && r.activity !== "normal" && (
+                    <span className={`rounded border px-1.5 py-px ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>
+                  )}
+                  <span>≈{r.sold_per_day?.toLocaleString("es-ES")} vendidos/día</span>
+                </>
+              }
+              columns={columns}
+              cells={[
+                {
+                  value: (
+                    <>
+                      {deal.buyUnits} uds
+                      <span className="block text-xs text-muted">
+                        {formatMoney(deal.buyCost)}
+                        {deal.availableUnits > deal.buyUnits && ` · hay ${deal.availableUnits}`}
+                      </span>
+                    </>
+                  ),
+                },
+                { value: <>≤ {formatMoney(deal.maxBuyPrice)}</>, mobile: true, className: "font-semibold text-fg" },
+                { value: formatMoney(r.market_7d), mobile: true },
+                { value: <>+{formatMoney(deal.profitPerUnit)}</>, className: "text-good" },
+                { value: deal.daysToSell === null ? "—" : `~${Math.max(1, Math.ceil(deal.daysToSell))}`, mobile: true },
+              ]}
+              primary={<span className="text-good">+{formatMoney(deal.depthProfit)}</span>}
+              primarySub={`${deal.buyUnits} uds · ${formatMoney(deal.buyCost)}`}
+            />
           ))}
-        </ul>
+        </ItemTable>
       )}
       <p className="text-xs text-muted">
         <b>Cómo se calcula</b>: beneficio = revender a la mediana de 7 días menos la comisión del {Math.round(s.cut * 100)}%, menos el depósito de 24 h por la
@@ -533,17 +579,17 @@ function EventCard({
                       {it.qty ? `${it.qty} × ` : ""}
                       {pick(info?.name_en, info?.name_es, lang) ?? `Objeto #${it.item_id}`}
                     </span>
-                    <span className="block text-[11px] text-muted">
+                    <span className="block text-xs text-muted">
                       {it.note}
                       {!it.confirmed && <span className="text-gold"> · sin confirmar</span>}
                       {up !== null && ` · la última vez ${up >= 0 ? "+" : "−"}${Math.abs(Math.round(up * 100))}%`}
                     </span>
-                    {advice && <span className={`block text-[11px] ${advice.className}`}>{advice.label}</span>}
+                    {advice && <span className={`block text-xs ${advice.className}`}>{advice.label}</span>}
                   </span>
                 </Link>
                 <span className="shrink-0 text-right font-mono">
                   {row ? formatMoney(row.min_buyout) : <span className="text-xs text-muted">no hay</span>}
-                  {row?.market_7d != null && <span className="block text-[11px] text-muted">normal {formatMoney(row.market_7d)}</span>}
+                  {row?.market_7d != null && <span className="block text-xs text-muted">normal {formatMoney(row.market_7d)}</span>}
                 </span>
               </li>
             );
@@ -732,7 +778,7 @@ function ItemTitle({ row: r, lang }: { row: LatestPriceRow; lang: Lang }) {
       <ItemIcon src={r.icon_url} quality={r.quality} />
       <span className={`line-clamp-2 font-medium leading-snug q-${r.quality ?? "COMMON"}`}>{pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}</span>
       {r.activity && r.activity !== "normal" && (
-        <span className={`shrink-0 rounded border px-1.5 py-px text-[11px] ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>
+        <span className={`shrink-0 rounded border px-1.5 py-px text-xs ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>
       )}
     </span>
   );

@@ -58,6 +58,8 @@ export default function Page(props: PageProps<"/professions/[slug]">) {
   );
 }
 
+const PAGE = 50;
+
 /** Los nulos van siempre al final, sea cual sea el orden. */
 function byNumber(pick: (c: CraftResult) => number | null, dir: 1 | -1) {
   return (a: { calc: CraftResult }, b: { calc: CraftResult }) => {
@@ -80,6 +82,8 @@ async function Recipes({ params, searchParams }: PageProps<"/professions/[slug]"
   const sort: Sort = typeof sp.sort === "string" && sp.sort in SORTS ? (sp.sort as Sort) : "profit";
   const q = typeof sp.q === "string" ? sp.q.trim() : "";
   const reliable = sp.fiables === "1";
+  // Pintar las 500 recetas de golpe pesaba ~8 MB de HTML: se enseñan de PAGE en PAGE.
+  const shown = Math.min(Math.max(Number(sp.n) || PAGE, PAGE), 1000);
 
   const [settings, lang] = await Promise.all([browserProfessions().then((b) => economySettings(house.faction, b)), nameLang()]);
   const recipeTitle = (r: RecipeRow) => pick(r.name_en, r.name_es, lang) ?? r.name_en;
@@ -198,7 +202,7 @@ async function Recipes({ params, searchParams }: PageProps<"/professions/[slug]"
         <p className="card text-sm text-muted">{q ? `Ninguna receta coincide con “${q}”.` : "Ninguna receta cumple el filtro ahora mismo."}</p>
       ) : (
         <ul className="list">
-          {rows.map(({ recipe, calc }) => (
+          {rows.slice(0, shown).map(({ recipe, calc }) => (
             <li key={recipe.id}>
               <RecipeItem
                 recipe={recipe}
@@ -214,6 +218,16 @@ async function Recipes({ params, searchParams }: PageProps<"/professions/[slug]"
             </li>
           ))}
         </ul>
+      )}
+      {rows.length > shown && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+          <span>
+            Mostrando {shown} de {rows.length.toLocaleString("es-ES")} recetas
+          </span>
+          <Link href={`${href({})}&n=${shown + PAGE}`} scroll={false} className="btn-ghost text-sm">
+            Ver {Math.min(PAGE, rows.length - shown)} más
+          </Link>
+        </div>
       )}
 
       <div className="space-y-1 text-xs text-muted">
@@ -297,7 +311,7 @@ function RecipeItem({
             {calc.profit === null ? "—" : `${calc.profit > 0 ? "+" : ""}${formatMoney(calc.profit)}`}
             {calc.margin !== null && <span className="text-xs"> ({Math.round(calc.margin * 100)}%)</span>}
           </p>
-          <p className="mt-0.5 text-[11px] text-muted">
+          <p className="mt-0.5 text-xs text-muted">
             coste {calc.cost === null ? (calc.knownCost > 0 ? <>&gt; <Money value={calc.knownCost} /></> : "—") : <Money value={calc.cost} />}
           </p>
         </div>
@@ -322,7 +336,7 @@ function RecipeItem({
                   ) : (
                     <>
                       {formatMoney(l.total)}
-                      <span className="block text-[11px] text-muted">
+                      <span className="block text-xs text-muted">
                         {l.acquire?.via === "craft" && l.acquire.recipeId ? `fabricando (${recipeName.get(l.acquire.recipeId) ?? "receta"})` : VIA[l.acquire!.via]}
                       </span>
                     </>

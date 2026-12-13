@@ -64,17 +64,17 @@ export function BestTime({ profile }: { profile: TimeProfile }) {
             </div>
           ))}
         </div>
-        <p className="mt-1 text-[11px] text-faint">Por hora (Polonia)</p>
+        <p className="mt-1 text-xs text-faint">Por hora (Polonia)</p>
       </div>
       <div>
         <div className="grid grid-cols-7 gap-0.5" role="img" aria-label="Precio por día de la semana frente a lo normal">
           {weekdays.map((b, d) => (
-            <div key={d} className="flex h-7 items-center justify-center rounded-sm text-[11px]" style={cellStyle(b, scale)} title={title(b, DAYS_LONG[d])}>
+            <div key={d} className="flex h-7 items-center justify-center rounded-sm text-xs" style={cellStyle(b, scale)} title={title(b, DAYS_LONG[d])}>
               {DAYS[d]}
             </div>
           ))}
         </div>
-        <p className="mt-1 text-[11px] text-faint">Por día de la semana</p>
+        <p className="mt-1 text-xs text-faint">Por día de la semana</p>
       </div>
     </section>
   );

@@ -154,7 +154,7 @@ async function Transforms({ searchParams }: Pick<PageProps<"/transformar">, "sea
               </li>
             ))}
           </ul>
-          <p className="px-1 text-[11px] leading-relaxed text-faint">
+          <p className="px-1 text-xs leading-relaxed text-faint">
             Precio de venta: el menor entre el mínimo actual (sin cebos) y la mediana de 7 días. Ventas/día y “máx./día” son ESTIMACIONES.
             No encadena recetas: cada paso por separado (mineral → barra, barra → pieza) para ver dónde está el valor.
           </p>

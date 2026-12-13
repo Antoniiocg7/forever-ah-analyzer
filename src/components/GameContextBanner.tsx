@@ -14,6 +14,34 @@ export async function GameContextBanner({ compact = false }: { compact?: boolean
   if (ctx.day === null && !ctx.next && !seasonal) return null;
   const st = seasonal?.timing;
 
+  // Versión de una línea: el contexto sin quitar sitio a lo importante.
+  if (compact) {
+    const parts = [
+      ctx.day !== null ? <span key="d">Día {ctx.day} de Forever</span> : null,
+      ctx.next ? (
+        <span key="n" className="text-gold" title={ctx.next.name}>
+          {ctx.next.daysUntil} {ctx.next.daysUntil === 1 ? "día" : "días"} {ctx.next.kind === "raid" ? "para las raids" : `para ${ctx.next.name}`}
+        </span>
+      ) : null,
+      seasonal && st ? (
+        <Link key="s" href="/deals?tab=events" className="text-gold underline-offset-2 hover:underline">
+          ★ {seasonal.name}
+          {st.phase === "during" ? " (en curso)" : ` en ${st.daysUntil} días`}
+        </Link>
+      ) : null,
+    ].filter(Boolean);
+    return (
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted" aria-label="Momento del juego">
+        {parts.map((p, i) => (
+          <span key={i} className="contents">
+            {i > 0 && <span aria-hidden>·</span>}
+            {p}
+          </span>
+        ))}
+      </p>
+    );
+  }
+
   return (
     <section className="card-accent space-y-3 p-3 sm:p-4" aria-label="Momento del juego">
       <div className="flex flex-wrap gap-2">
@@ -38,7 +66,7 @@ export async function GameContextBanner({ compact = false }: { compact?: boolean
           </Link>
         )}
       </div>
-      {!compact && ctx.tips.length > 0 && (
+      {ctx.tips.length > 0 && (
         <details className="group border-t border-gold/15 pt-2">
           <summary className="flex min-h-8 items-center gap-1.5 text-xs font-medium text-gold">
             Qué significa para los precios
@@ -73,7 +101,7 @@ function Pill({ icon, label, sub, title, strong, link }: { icon: string; label: 
       </span>
       <span className="min-w-0 leading-tight">
         <span className={`block text-sm font-semibold ${strong ? "text-gold" : ""}`}>{label}</span>
-        <span className={`block max-w-[11rem] truncate text-[11px] ${link ? "text-gold/80" : "text-muted"}`}>{sub}</span>
+        <span className={`block max-w-[11rem] truncate text-xs ${link ? "text-gold/80" : "text-muted"}`}>{sub}</span>
       </span>
     </span>
   );

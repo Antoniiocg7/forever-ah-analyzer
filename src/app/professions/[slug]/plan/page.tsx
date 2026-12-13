@@ -199,7 +199,7 @@ async function Planner({ params, searchParams }: PageProps<"/professions/[slug]/
                           <span className="block truncate">
                             {l.qty} × {name(l.itemId)}
                           </span>
-                          <span className="block text-[11px] text-muted">
+                          <span className="block text-xs text-muted">
                             {VIA[l.via]} · {formatMoney(l.unit)} c/u
                             {cheap && <span className="text-good"> · barato ahora (−{Math.round(l.discount! * 100)}%)</span>}
                             {dear && <span className="text-bad"> · caro ahora (+{Math.round(-l.discount! * 100)}%)</span>}

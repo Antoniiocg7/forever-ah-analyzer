@@ -9,6 +9,15 @@ const nextConfig: NextConfig = {
     unoptimized: true,
     remotePatterns: [{ protocol: "https", hostname: "render.worldofwarcraft.com" }],
   },
+  // La portada era el buscador de precios: los enlaces viejos (/?q=…, /?sort=…) van a /precios con su consulta.
+  async redirects() {
+    return ["q", "sort", "tipo", "mercado", "pagina"].map((key) => ({
+      source: "/",
+      has: [{ type: "query" as const, key }],
+      destination: "/precios",
+      permanent: false,
+    }));
+  },
   turbopack: {
     rules: {
       "*.css": {

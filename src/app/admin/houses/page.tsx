@@ -167,7 +167,7 @@ function GroupCard({ group, price, needToken }: { group: Group; price: Map<strin
                 return (
                   <th key={c.faction} className="pb-2 pl-3 text-right font-normal">
                     <span className={c.color}>{c.title}</span>
-                    <span className="block font-mono text-[11px] text-muted">
+                    <span className="block font-mono text-xs text-muted">
                       {h ? `#${h.id}` : "—"}
                     </span>
                   </th>
