@@ -51,6 +51,8 @@ const LINKS = [
   {
     href: "/admin/houses",
     label: "Ajustes",
+    /** En la cabecera, solo icono (el nombre sale al pasar el ratón) para que quepa. */
+    iconOnly: true,
     /** En el móvil se llega desde Mi oro. */
     desktopOnly: true,
     hint: "Qué casas de subastas se siguen y alertas de Telegram",
@@ -60,6 +62,8 @@ const LINKS = [
   {
     href: "/ayuda",
     label: "Ayuda",
+    /** En la cabecera, solo icono (el nombre sale al pasar el ratón) para que quepa. */
+    iconOnly: true,
     /** En el móvil no cabe: se llega desde “Cómo se usa” y desde Ajustes. */
     desktopOnly: true,
     hint: "Para qué sirve cada apartado y qué significa cada número",
@@ -107,8 +111,7 @@ function TopNavView({ path }: { path: string }) {
             }`}
           >
             <Icon d={l.icon} className="h-4 w-4" />
-            {/* Los apartados secundarios van solo con icono (el nombre sale al pasar el ratón) para que quepa la cabecera. */}
-            {!("desktopOnly" in l) && <span className="hidden whitespace-nowrap lg:inline">{l.label}</span>}
+            {!("iconOnly" in l) && <span className="hidden whitespace-nowrap lg:inline">{l.label}</span>}
           </Link>
         );
       })}

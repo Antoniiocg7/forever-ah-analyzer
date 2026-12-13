@@ -13,7 +13,7 @@ const LABELS = { en: "inglés", es: "español" } as const;
 export function LangToggleView({ lang }: { lang: "en" | "es" | null }) {
   return (
     <form action={setLang} className="flex shrink-0 items-center gap-2" aria-label="Idioma de los nombres de objetos">
-      <span className="hidden text-xs text-muted xl:inline">Nombres de objetos</span>
+      <span className="hidden text-xs text-muted 2xl:inline">Nombres de objetos</span>
       <div className="flex rounded-full border border-line bg-surface p-0.5" role="group">
         {(["en", "es"] as const).map((l) => {
           const active = lang === l;

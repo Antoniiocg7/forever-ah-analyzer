@@ -24,7 +24,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="es" className={`${geistSans.variable} ${geistMono.variable} ${cinzel.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
         <header className="sticky top-0 z-30 border-b border-line/70 bg-bg/80 backdrop-blur-xl">
-          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4">
+          <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 xl:max-w-6xl">
             <Logo
               subtitle={
                 <>
