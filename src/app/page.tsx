@@ -14,7 +14,8 @@ import { nameLang } from "@/lib/lang-server";
 import { formatMoney } from "@/lib/money";
 import { restockFor, topFlips } from "@/lib/opportunities";
 import { browserProfessions } from "@/lib/prefs";
-import { trackedHouses } from "@/lib/queries";
+import { marketSparks, trackedHouses } from "@/lib/queries";
+import { Sparkline } from "@/components/Sparkline";
 
 /** Antes la portada era el buscador de precios: los enlaces viejos con ?q=… siguen funcionando. */
 const SEARCH_KEYS = ["q", "sort", "tipo", "mercado", "desde", "hasta", "pagina"];
@@ -117,6 +118,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
     ];
   });
   const opps = [...(view !== "fabricar" ? flipOpps : []), ...(view !== "revender" ? craftOpps : [])].sort((a, b) => b.profit - a.profit).slice(0, 15);
+  const sparks = await marketSparks(house.id, opps.map((o) => o.itemId));
 
   const top10 = flips.rows.slice(0, 10).reduce((t, x) => t + x.deal.depthProfit, 0);
   const bags = account ? bagsToSell(account) : null;
@@ -182,6 +184,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
                 name={o.name}
                 tags={
                   <>
+                    <Sparkline values={sparks.get(o.itemId)} />
                     <span className={`badge ${o.kind === "Revender" ? "border-info/40 text-info" : "border-gold/40 text-gold"}`}>{o.kind}</span>
                     {o.fast && (
                       <span className="badge border-good/40 text-good" title="Se vende rápido">

@@ -37,7 +37,8 @@ import { eventAdvice } from "@/lib/seasonal";
 import { pastUplifts, seasonalEvents, type SeasonalEvent } from "@/lib/seasonal-queries";
 import { addEventDate, addEventItem, confirmEventItem, removeEventItem } from "./event-actions";
 import { DEFAULT_RESET } from "@/lib/pricing/reset";
-import { trackedHouses } from "@/lib/queries";
+import { marketSparks, trackedHouses } from "@/lib/queries";
+import { Sparkline } from "@/components/Sparkline";
 import { topFlips } from "@/lib/opportunities";
 import type { LatestPriceRow } from "@/lib/supabase";
 
@@ -168,6 +169,7 @@ async function FlipList({
   const rows = [...top.rows]
     // Se eligen los 40 que más dejan y luego se ordenan como pidas.
     .sort((a, b) => FLIP_SORTS[sort](a.deal) - FLIP_SORTS[sort](b.deal) || b.deal.depthProfit - a.deal.depthProfit);
+  const sparks = await marketSparks(houseId, rows.map((x) => x.r.item_id));
   const columns: Column[] = [
     { label: "Compra", title: "Unidades que te da tiempo a revender y lo que cuestan" },
     { label: "Hasta", title: "Precio máximo por unidad: por encima ya no compensa" },
@@ -211,6 +213,7 @@ async function FlipList({
               tags={
                 <>
                   <PriceDelta pct={-Math.round(deal.discount * 100)} />
+                  <Sparkline values={sparks.get(r.item_id)} />
                   {r.activity && r.activity !== "normal" && (
                     <span className={`rounded border px-1.5 py-px ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>
                   )}

@@ -200,3 +200,27 @@ export async function dailySeries(houseId: number, itemId: number): Promise<Pric
     .map((r) => ({ t: new Date(`${r.day}T12:00:00Z`).getTime(), min: r.min, market: r.avg_market, qty: r.avg_qty, sold: r.est_sold }))
     .reverse();
 }
+
+/** Precio de mercado de los últimos 8 días por objeto (resumen diario), para las minigráficas de las listas. Solo lectura. */
+export async function marketSparks(houseId: number, itemIds: number[]): Promise<Map<number, number[]>> {
+  const out = new Map<number, number[]>();
+  if (itemIds.length === 0) return out;
+  const since = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+  const rows = unwrap<{ item_id: number; day: string; avg_market: number | null }[]>(
+    await supabaseAdmin()
+      .from("item_prices_daily")
+      .select("item_id, day, avg_market")
+      .eq("house_id", houseId)
+      .in("item_id", [...new Set(itemIds)])
+      .gte("day", since)
+      .order("day")
+      .limit(2000),
+  );
+  for (const r of rows) {
+    if (r.avg_market === null) continue;
+    const list = out.get(r.item_id) ?? [];
+    list.push(Number(r.avg_market));
+    out.set(r.item_id, list);
+  }
+  return out;
+}
