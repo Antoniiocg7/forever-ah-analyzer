@@ -7,9 +7,18 @@ import { useEffect, useRef, useState } from "react";
 const LINKS = [
   {
     href: "/",
+    label: "Inicio",
+    /** En escritorio se llega con el logo. */
+    mobileOnly: true,
+    hint: "Las mejores oportunidades de ahora mismo",
+    match: (p: string) => p === "/",
+    icon: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  },
+  {
+    href: "/precios",
     label: "Precios",
     hint: "Buscar cualquier objeto y ver su precio, su historial y cuánto se vende",
-    match: (p: string) => p === "/" || p.startsWith("/item"),
+    match: (p: string) => p.startsWith("/precios") || p.startsWith("/item"),
     icon: "M3 3v18h18M7 15l4-4 3 3 5-6",
   },
   {
@@ -46,6 +55,7 @@ const LINKS = [
   {
     href: "/cuenta",
     label: "Mi oro",
+    more: true,
     hint: "Tus ventas y compras reales, tu oro y lo que vale tu inventario (privado)",
     match: (p: string) => p.startsWith("/cuenta"),
     icon: "M12 3c3.9 0 7 1.3 7 3s-3.1 3-7 3-7-1.3-7-3 3.1-3 7-3zM5 6v4c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 10v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4M5 14v4c0 1.7 3.1 3 7 3s7-1.3 7-3v-4",
@@ -97,7 +107,7 @@ export const BottomNavFallback = () => <BottomNavView path="" />;
 function TopNavView({ path }: { path: string }) {
   return (
     <nav className="hidden items-center gap-0.5 rounded-full border border-line bg-surface/70 p-1 text-sm md:flex" aria-label="Apartados">
-      {LINKS.map((l) => {
+      {LINKS.filter((l) => !("mobileOnly" in l)).map((l) => {
         const active = l.match(path);
         return (
           <Link

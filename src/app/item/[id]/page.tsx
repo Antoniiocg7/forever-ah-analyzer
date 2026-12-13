@@ -27,7 +27,7 @@ import { PriceDelta } from "@/components/PriceDelta";
 export default function Page(props: PageProps<"/item/[id]">) {
   return (
     <div className="space-y-4">
-      <Link href="/" className="text-sm text-muted">
+      <Link href="/precios" className="text-sm text-muted">
         ← Precios
       </Link>
       <Suspense fallback={<Loading />}>

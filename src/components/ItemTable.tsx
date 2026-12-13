@@ -18,6 +18,8 @@ export type Cell = {
   value: ReactNode;
   /** En el móvil se ve debajo del nombre, como «etiqueta valor». */
   mobile?: boolean;
+  /** En el móvil, sin la etiqueta delante (cuando el valor ya se explica solo). */
+  bare?: boolean;
   className?: string;
 };
 
@@ -93,7 +95,8 @@ export function ItemTableRow({
               <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted sm:hidden">
                 {mobileCells.map((c) => (
                   <span key={c.label}>
-                    {c.label} <span className={`font-mono text-fg tabular-nums ${c.className ?? ""}`}>{c.value}</span>
+                    {!c.bare && <>{c.label} </>}
+                    <span className={`font-mono text-fg tabular-nums ${c.className ?? ""}`}>{c.value}</span>
                   </span>
                 ))}
               </p>

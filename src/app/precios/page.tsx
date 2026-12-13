@@ -37,7 +37,7 @@ const QUICK: { term: string; tip: string }[] = [
 ];
 const ACTIVITIES: Activity[] = ["high", "normal", "low"];
 
-export default function Page({ searchParams }: PageProps<"/">) {
+export default function Page({ searchParams }: PageProps<"/precios">) {
   return (
     <div className="space-y-4">
       <PageIntro
@@ -65,7 +65,7 @@ export default function Page({ searchParams }: PageProps<"/">) {
 
 const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
 
-async function Explorer({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
+async function Explorer({ searchParams }: Pick<PageProps<"/precios">, "searchParams">) {
   await connection();
   if (!isConfigured()) return <SetupNotice />;
 
@@ -106,7 +106,7 @@ async function Explorer({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
       ...over,
     };
     for (const [k, v] of Object.entries(base)) if (v !== null && v !== "") p.set(k, String(v));
-    return `/?${p}`;
+    return `/precios?${p}`;
   };
   const chip = (active: boolean) => (active ? "chip chip-active" : "chip");
 
@@ -116,7 +116,7 @@ async function Explorer({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
         <GameContextBanner compact />
       </Suspense>
 
-      <AutoSubmitForm action="/" className="card space-y-4" role="search">
+      <AutoSubmitForm action="/precios" className="card space-y-4" role="search">
         <input type="hidden" name="house" value={house.id} />
         <div className="flex gap-2">
           <div className="relative flex-1">
@@ -224,7 +224,7 @@ async function Explorer({ searchParams }: Pick<PageProps<"/">, "searchParams">) 
           {q && <p className="max-w-sm text-xs text-muted">Busca por el nombre en inglés o en español (p. ej. «Mithril Bar») o por el ID del objeto.</p>}
           <div className="mt-2 flex flex-wrap justify-center gap-2">
             {(q || filtersOn) && (
-              <Link href={`/?house=${house.id}`} className="btn-ghost text-sm">
+              <Link href={`/precios?house=${house.id}`} className="btn-ghost text-sm">
                 Quitar búsqueda y filtros
               </Link>
             )}
