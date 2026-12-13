@@ -6,7 +6,9 @@ import { HouseTabs } from "@/components/HouseTabs";
 import { ItemIcon } from "@/components/ItemIcon";
 import { Money } from "@/components/Money";
 import { Loading, NoHousesNotice, SetupNotice } from "@/components/notices";
+import { BestTime } from "@/components/BestTime";
 import { PriceChart } from "@/components/PriceChart";
+import { timeProfile } from "@/lib/pricing/time-profile";
 import { isConfigured } from "@/lib/env";
 import { pick, wowheadItemUrl, type Lang } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
@@ -216,6 +218,7 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
       )}
 
       <PriceChart hourly={hourly} daily={daily} />
+      <BestTime profile={timeProfile(hourly, daily)} />
 
       {wish ? (
         <section className="card flex items-center justify-between gap-3 text-sm">
