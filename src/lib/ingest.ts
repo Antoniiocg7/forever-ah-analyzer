@@ -165,8 +165,6 @@ export async function ingestHouse(
     });
     for (const part of chunks(latest, CHUNK)) await must(db.from("item_prices_latest").upsert(part));
     await must(db.from("item_prices_latest").delete().eq("house_id", houseId).neq("snapshot_id", snapshot.id));
-    // Ventas de las últimas 24 h (para mostrar ventas/día sin esperar a la media semanal).
-    await must(db.rpc("refresh_recent_sales", { p_house: houseId }));
 
     await must(
       db.from("house_state").upsert({
@@ -179,6 +177,14 @@ export async function ingestHouse(
     );
     snapshotId = null; // completo: ya no hay que deshacer nada
     await must(db.from("houses").update({ auction_count: listings.length }).eq("id", houseId));
+
+    // Ventas de las últimas 24 h (para mostrar ventas/día sin esperar a la media semanal). Va después
+    // de cerrar el snapshot: si falla, la hora de precios ya está guardada y se recalcula en la próxima.
+    try {
+      await must(db.rpc("refresh_recent_sales", { p_house: houseId }));
+    } catch (err) {
+      await logError(db, houseId, "recent-sales", err);
+    }
 
     // Resets de otros: se guardan los nuevos y se actualiza si los abiertos aguantan. Un fallo aquí
     // no debe romper la ingesta.
