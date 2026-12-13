@@ -1,4 +1,5 @@
 import type { LedgerRow } from "./ledger-stats";
+import type { PostMarket } from "./pricing/post";
 import { supabaseAdmin } from "./supabase";
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -25,18 +26,20 @@ export async function myAccount(houseId: number | null) {
   const ids = [...new Set([...inventory.map((r) => r.item_id), ...rows.flatMap((r) => (r.item_id === null ? [] : [r.item_id]))])];
   const items = new Map<number, ItemInfo>();
   const market = new Map<number, number>();
+  const latest = new Map<number, PostMarket>();
   for (let i = 0; i < ids.length; i += 300) {
     const part = ids.slice(i, i + 300);
     const [it, pr] = await Promise.all([
       db.from("items").select("id, name_en, name_es, quality, icon_url").in("id", part),
-      houseId === null ? Promise.resolve({ data: [], error: null }) : db.from("latest_item_prices").select("item_id, market_7d, p15_market").eq("house_id", houseId).in("item_id", part),
+      houseId === null ? Promise.resolve({ data: [], error: null }) : db.from("latest_item_prices").select("item_id, market_7d, p15_market, min_buyout, real_min").eq("house_id", houseId).in("item_id", part),
     ]);
     for (const r of unwrap<(ItemInfo & { id: number })[]>(it)) items.set(r.id, r);
-    for (const r of unwrap<{ item_id: number; market_7d: number | null; p15_market: number | null }[]>(pr)) {
+    for (const r of unwrap<{ item_id: number; market_7d: number | null; p15_market: number | null; min_buyout: number | null; real_min: number | null }[]>(pr)) {
       const m = r.market_7d ?? r.p15_market;
       if (m) market.set(r.item_id, Number(m));
+      latest.set(r.item_id, { min: r.min_buyout, realMin: r.real_min, market7d: r.market_7d });
     }
   }
   const inventoryValue = inventory.reduce((t, r) => t + (r.bound ? 0 : r.qty * (market.get(r.item_id) ?? 0)), 0);
-  return { characters, inventory, ledger: rows, items, market, inventoryValue };
+  return { characters, inventory, ledger: rows, items, market, latest, inventoryValue };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ALERTS, dealAlerts, digestHtml, digestKeyDue, eventAlerts, levelingAlerts, resetAlerts, warsawNow, watchAlerts, wishAlerts, type DealCandidate } from "./rules";
+import { DEFAULT_ALERTS, dealAlerts, digestHtml, digestKeyDue, eventAlerts, levelingAlerts, resetAlerts, undercutAlerts, warsawNow, watchAlerts, wishAlerts, type DealCandidate } from "./rules";
 
 const base = "https://example.test";
 const deal = (itemId: number, depthProfit: number): DealCandidate => ({ itemId, name: `Item ${itemId}`, min: 100, market7d: 200, units: 3, cost: 300, depthProfit, soldPerDay: 10 });
@@ -128,5 +128,19 @@ describe("wishAlerts", () => {
     expect(wishAlerts([{ ...w, obtained: true }], new Set(), "https://x")).toEqual([]);
     expect(wishAlerts([{ ...w, maxPrice: null }], new Set(), "https://x")).toEqual([]);
     expect(wishAlerts([w], new Set(["wish:12640"]), "https://x")).toEqual([]);
+  });
+});
+
+describe("undercutAlerts", () => {
+  const u = { itemId: 7, name: "Mithril Bar", qty: 20, myPrice: 1100, currentMin: 1050, suggested: 1049 };
+  it("avisa cuando el más barato baja de tu precio y propone el nuevo", () => {
+    const [a] = undercutAlerts([u], new Set(), "https://x");
+    expect(a.key).toBe("undercut:7");
+    expect(a.html).toContain("Te han rebajado");
+    expect(a.html).toContain("10s 49c");
+  });
+  it("no repite dentro del antispam ni avisa si sigues siendo el más barato", () => {
+    expect(undercutAlerts([u], new Set(["undercut:7"]), "https://x")).toEqual([]);
+    expect(undercutAlerts([{ ...u, currentMin: 1100 }], new Set(), "https://x")).toEqual([]);
   });
 });

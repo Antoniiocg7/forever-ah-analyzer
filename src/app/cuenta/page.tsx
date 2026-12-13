@@ -13,6 +13,7 @@ import { nameLang } from "@/lib/lang-server";
 import { formatMoney } from "@/lib/money";
 import { daysAgo, netByDay, summarizeLedger, type LedgerRow } from "@/lib/ledger-stats";
 import { myAccount } from "@/lib/account-queries";
+import { openAuctions, suggestPost, undercutStatus, type PostSuggestion } from "@/lib/pricing/post";
 import { trackedHouses } from "@/lib/queries";
 import { login, logout } from "./actions";
 import { AddonUpload } from "./AddonUpload";
@@ -267,6 +268,9 @@ async function Account({ searchParams }: Pick<PageProps<"/cuenta">, "searchParam
         )}
       </section>
 
+      <MyAuctions acc={acc} name={name} />
+      <SellFromBags acc={acc} name={name} />
+
       <section className="space-y-2">
         <h2 className="px-1 text-sm font-semibold">Últimas operaciones</h2>
         <ul className="list text-sm">
@@ -397,6 +401,134 @@ function LoginCard({ wrong }: { wrong: boolean }) {
         <input name="token" type="password" required placeholder="Contraseña" className="input" autoComplete="current-password" aria-label="Contraseña de administración" />
         <button className="btn w-full">Entrar</button>
       </form>
+    </section>
+  );
+}
+
+type Account = Awaited<ReturnType<typeof myAccount>>;
+type NameFn = (id: number | null, fallback: string | null) => string;
+
+/** Texto corto de la sugerencia de precio. */
+function SuggestionText({ s }: { s: PostSuggestion }) {
+  if (s.kind === "unknown") return <span className="text-faint">sin precio</span>;
+  if (s.kind === "dumped")
+    return (
+      <span>
+        <span className="text-bad">mercado hundido</span>: rebaja a <Money value={s.price} /> o espera a ~<Money value={s.normal} />
+      </span>
+    );
+  return (
+    <span>
+      publica a <b className="text-fg"><Money value={s.price} /></b>
+      {s.kind === "bait" && " (hay un cebo, ignóralo)"}
+      {s.kind === "alone" && " (nadie lo vende: precio normal)"}
+    </span>
+  );
+}
+
+/** Tus subastas abiertas (según el libro) y si alguien te ha rebajado desde la última hora. */
+function MyAuctions({ acc, name }: { acc: Account; name: NameFn }) {
+  const open = openAuctions(acc.ledger);
+  const lastSync = acc.characters.map((c) => c.updated_at).sort().at(-1);
+  return (
+    <section className="space-y-2">
+      <h2 className="flex items-center gap-1 px-1 text-sm font-semibold">
+        Tus subastas
+        <Hint label="De dónde sale">
+          Lo que publicaste en las últimas 24 h y aún no se ha vendido, cancelado ni caducado, según el libro de AHledger. Es aproximado y solo tan reciente
+          como tu última sincronización. “Te han rebajado” compara tu precio con el más barato de la última hora (sin cebos).
+        </Hint>
+      </h2>
+      {open.length === 0 ? (
+        <p className="card text-sm text-muted">
+          No hay subastas tuyas de las últimas 24 h en el libro
+          {lastSync && ` (última sincronización: ${new Date(lastSync).toLocaleString("es-ES", { timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short" })})`}.
+          Sincroniza después de publicar para ver si te rebajan.
+        </p>
+      ) : (
+        <ul className="list text-sm">
+          {open.map((a, i) => {
+            const st = undercutStatus(a, acc.latest.get(a.itemId));
+            const info = acc.items.get(a.itemId);
+            return (
+              <li key={i}>
+                <Link href={`/item/${a.itemId}`} className="row flex items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <ItemIcon src={info?.icon_url ?? null} quality={info?.quality ?? null} size={24} />
+                    <span className="min-w-0">
+                      <span className="block truncate">
+                        {a.qty > 1 && <span className="text-muted">{a.qty} × </span>}
+                        {name(a.itemId, a.name)}
+                      </span>
+                      <span className="block text-xs text-muted">
+                        a <Money value={a.unitPrice} />/ud
+                        {st.kind === "undercut" && (
+                          <>
+                            {" "}
+                            · ahora hay a <Money value={st.currentMin} /> · <SuggestionText s={st.suggestion} />
+                          </>
+                        )}
+                      </span>
+                    </span>
+                  </span>
+                  {st.kind === "undercut" ? (
+                    <span className="badge shrink-0 border-bad/60 text-bad">te han rebajado</span>
+                  ) : st.kind === "cheapest" ? (
+                    <span className="badge shrink-0 border-good/60 text-good">el más barato</span>
+                  ) : null}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Lo que más vale de tus bolsas y banco, con el precio al que publicarlo ahora. */
+function SellFromBags({ acc, name }: { acc: Account; name: NameFn }) {
+  const totals = new Map<number, number>();
+  for (const r of acc.inventory) if (!r.bound) totals.set(r.item_id, (totals.get(r.item_id) ?? 0) + r.qty);
+  const rows = [...totals]
+    .map(([itemId, qty]) => ({ itemId, qty, value: qty * (acc.market.get(itemId) ?? 0) }))
+    .filter((r) => r.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 12);
+  if (rows.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="flex items-center gap-1 px-1 text-sm font-semibold">
+        Qué vender de tus bolsas
+        <Hint label="Precio sugerido">
+          Lo que más vale de tu inventario (sin ligados), con el precio al que publicarlo con los datos de la última hora: 1 cobre por debajo del más barato, sin
+          hacer caso a los cebos. Si el mínimo está muy por debajo de lo normal, a lo mejor compensa esperar.
+        </Hint>
+      </h2>
+      <ul className="list text-sm">
+        {rows.map((r) => {
+          const info = acc.items.get(r.itemId);
+          return (
+            <li key={r.itemId}>
+              <Link href={`/item/${r.itemId}`} className="row flex items-center justify-between gap-3 px-4 py-2.5">
+                <span className="flex min-w-0 items-center gap-2">
+                  <ItemIcon src={info?.icon_url ?? null} quality={info?.quality ?? null} size={24} />
+                  <span className="min-w-0">
+                    <span className="block truncate">
+                      {r.qty > 1 && <span className="text-muted">{r.qty} × </span>}
+                      {name(r.itemId, null)}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      <SuggestionText s={suggestPost(acc.latest.get(r.itemId))} />
+                    </span>
+                  </span>
+                </span>
+                <Money value={r.value} className="shrink-0 text-xs" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { categorize, gameContext, investAdvice } from "../calendar";
 import { calendarEvents, dealSettings, flipCandidates, latestRows, marketableItems, itemsBasic, recentResets } from "../deals-queries";
 import { pick } from "../lang";
+import type { LedgerRow } from "../ledger-stats";
 import { scoreDeal } from "../pricing/deals";
+import { openAuctions, undercutStatus } from "../pricing/post";
 import { eventAdvice } from "../seasonal";
 import { seasonalEvents } from "../seasonal-queries";
 import { wishlist } from "../wishlist-queries";
@@ -20,6 +22,7 @@ import {
   digestKeyDue,
   levelingAlerts,
   resetAlerts,
+  undercutAlerts,
   watchAlerts,
   type Alert,
   type AlertSettings,
@@ -187,7 +190,30 @@ export async function runAlerts(db: SupabaseClient, now = new Date()): Promise<A
     };
   });
 
+  // Tus subastas (libro de AHledger, últimas 24 h) que alguien ha rebajado.
+  const ledger = ((await must(db.from("my_ledger").select("at, kind, item_id, name, qty, price, cut, deposit").gte("at", new Date(now.getTime() - 86_400_000).toISOString()))) ??
+    []) as LedgerRow[];
+  const open = openAuctions(ledger.map((r) => ({ ...r, price: Number(r.price) })), now);
+  const openRows = await latestRows(house.id, [...new Set(open.map((a) => a.itemId))]);
+  const undercuts = open.flatMap((a) => {
+    const r = openRows.get(a.itemId);
+    const st = undercutStatus(a, r ? { min: r.min_buyout, realMin: r.real_min, market7d: r.market_7d } : undefined);
+    if (st.kind !== "undercut") return [];
+    const sug = st.suggestion;
+    return [
+      {
+        itemId: a.itemId,
+        name: pick(r?.name_en, r?.name_es, s.lang) ?? a.name ?? `#${a.itemId}`,
+        qty: a.qty,
+        myPrice: a.unitPrice,
+        currentMin: st.currentMin,
+        suggested: "price" in sug ? sug.price : null,
+      },
+    ];
+  });
+
   const alerts: Alert[] = [
+    ...undercutAlerts(undercuts, recent, PUBLIC_URL),
     ...watchAlerts(watched, recent, PUBLIC_URL),
     ...dealAlerts(deals, s, recent, PUBLIC_URL),
     ...levelingAlerts(leveling, recent, PUBLIC_URL),
