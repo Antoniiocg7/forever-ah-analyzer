@@ -12,6 +12,15 @@ const LINKS = [
     icon: "M3 3v18h18M7 15l4-4 3 3 5-6",
   },
   {
+    href: "/vendidos",
+    label: "Más vendidos",
+    /** En el móvil se llega desde Precios. */
+    desktopOnly: true,
+    hint: "Ranking de los objetos que más unidades venden al día en la subasta",
+    match: (p: string) => p.startsWith("/vendidos"),
+    icon: "M4 20V12M10 20V4M16 20v-6M21 20H3",
+  },
+  {
     href: "/deals",
     label: "Chollos",
     hint: "Qué comprar ahora para ganar oro: gangas para revender, ventas al vendedor e inversiones",
@@ -98,7 +107,8 @@ function TopNavView({ path }: { path: string }) {
             }`}
           >
             <Icon d={l.icon} className="h-4 w-4" />
-            <span className="hidden lg:inline">{l.label}</span>
+            {/* Los apartados secundarios van solo con icono (el nombre sale al pasar el ratón) para que quepa la cabecera. */}
+            {!("desktopOnly" in l) && <span className="hidden whitespace-nowrap lg:inline">{l.label}</span>}
           </Link>
         );
       })}

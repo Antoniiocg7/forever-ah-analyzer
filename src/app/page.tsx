@@ -49,6 +49,11 @@ export default function Page({ searchParams }: PageProps<"/">) {
           "El precio dorado es el más barato ahora; debajo, su precio normal de la semana. Verde = más barato de lo normal, rojo = más caro.",
           "Toca un objeto para ver su gráfica, en qué recetas se usa y crear un aviso de precio.",
         ]}
+        actions={
+          <Link href="/vendidos" className="btn-ghost text-sm" title="Ranking de los objetos que más unidades venden al día">
+            Más vendidos →
+          </Link>
+        }
       />
       <Suspense fallback={<Loading />}>
         <Explorer searchParams={searchParams} />

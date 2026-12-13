@@ -60,6 +60,23 @@ async function dealsMinMarket(): Promise<number> {
 }
 
 /** Lista de precios de una casa con búsqueda, filtros y orden. Devuelve una página de PAGE_SIZE + 1 (para saber si hay más). */
+/** Ranking de los objetos más vendidos (unidades al día, estimadas) en una casa, opcionalmente de un tipo. */
+export async function topSellers(houseId: number, f: { cls?: string; page?: number } = {}): Promise<LatestPriceRow[]> {
+  let query = supabaseAdmin()
+    .from("latest_item_prices")
+    .select("*")
+    .eq("house_id", houseId)
+    .gt("sold_per_day", 0);
+  if (f.cls && (ITEM_CLASSES as readonly string[]).includes(f.cls)) query = query.eq("class", f.cls);
+  const from = Math.max(0, (f.page ?? 0) * PAGE_SIZE);
+  return unwrap(
+    await query
+      .order("sold_per_day", { ascending: false })
+      .order("item_id", { ascending: true })
+      .range(from, from + PAGE_SIZE),
+  );
+}
+
 export async function searchPrices(houseId: number, f: PriceFilters = {}): Promise<LatestPriceRow[]> {
   let query = supabaseAdmin().from("latest_item_prices").select("*").eq("house_id", houseId);
   const term = (f.q ?? "").trim();
