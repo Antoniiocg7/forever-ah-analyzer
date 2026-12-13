@@ -14,6 +14,7 @@
     "sync-recipes": "tsx scripts/sync-recipes.ts",
     "sync-skills": "tsx scripts/sync-skills.ts",
     "sync-names": "tsx scripts/sync-names.ts",
+    "refresh-items": "tsx scripts/refresh-items.ts",
     "telegram-setup": "tsx scripts/telegram-setup.ts",
     "addon-sync": "tsx scripts/addon-sync.ts"
   },

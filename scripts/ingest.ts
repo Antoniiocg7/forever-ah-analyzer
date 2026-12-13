@@ -23,9 +23,9 @@ async function main(): Promise<number> {
     if (r.status === "error") failed = true;
   }
 
-  const { named, icons } = await enrichItems(db, blizzard, houses.map((h) => h.id));
+  const { named, icons, refreshed } = await enrichItems(db, blizzard, houses.map((h) => h.id));
   const mem = Math.round(process.memoryUsage().rss / 1024 / 1024);
-  console.log(`Objetos consultados: ${named}. Iconos: ${icons}. Tiempo: ${((Date.now() - started) / 1000).toFixed(1)} s. Memoria: ${mem} MB.`);
+  console.log(`Objetos consultados: ${named}. Fichas renovadas: ${refreshed}. Iconos: ${icons}. Tiempo: ${((Date.now() - started) / 1000).toFixed(1)} s. Memoria: ${mem} MB.`);
   // Alertas de Telegram: un fallo aquí nunca rompe la ingesta.
   try {
     const a = await runAlerts(db);
