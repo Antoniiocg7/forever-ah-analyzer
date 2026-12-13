@@ -5,7 +5,6 @@ import { AutoSubmitForm } from "@/components/AutoSubmitForm";
 import { GameContextBanner } from "@/components/GameContextBanner";
 import { Hint } from "@/components/Hint";
 import { HouseTabs } from "@/components/HouseTabs";
-import { ItemIcon } from "@/components/ItemIcon";
 import { Money } from "@/components/Money";
 import { Loading, NoHousesNotice, SetupNotice } from "@/components/notices";
 import { PageIntro } from "@/components/PageIntro";
@@ -18,6 +17,7 @@ import {
   hoursSinceLastIngest,
   ITEM_CLASSES,
   itemClassNames,
+  marketSparks,
   PAGE_SIZE,
   PRICE_SORTS,
   searchPrices,
@@ -26,6 +26,8 @@ import {
 } from "@/lib/queries";
 import type { LatestPriceRow } from "@/lib/supabase";
 import { PriceDelta } from "@/components/PriceDelta";
+import { ItemTable, ItemTableRow, type Column } from "@/components/ItemTable";
+import { Sparkline } from "@/components/Sparkline";
 
 /** Búsquedas rápidas para Minería, Herrería y First Aid. */
 const QUICK: { term: string; tip: string }[] = [
@@ -89,6 +91,7 @@ async function Explorer({ searchParams }: Pick<PageProps<"/precios">, "searchPar
   ]);
   const hasMore = result.length > PAGE_SIZE;
   const rows = result.slice(0, PAGE_SIZE);
+  const sparks = await marketSparks(house.id, rows.map((r) => r.item_id));
   const updated = rows[0]?.fetched_at;
   const filtersOn = Boolean(cls || activity || minPrice || maxPrice);
 
@@ -256,13 +259,7 @@ async function Explorer({ searchParams }: Pick<PageProps<"/precios">, "searchPar
               </Hint>
             </span>
           </div>
-          <ul className="list">
-            {rows.map((r) => (
-              <li key={r.item_id}>
-                <PriceRow row={r} houseId={house.id} lang={lang} showTrend={sort === "rising" || sort === "falling"} />
-              </li>
-            ))}
-          </ul>
+          <PriceTable rows={rows} houseId={house.id} lang={lang} sort={sort} sortHref={(o) => params({ sort: o === "sold" ? null : o })} sparks={sparks} />
           <div className="flex justify-between gap-2 pt-1 text-sm">
             {page > 0 ? (
               <Link href={params({ pagina: page - 1 || null })} className="btn-ghost">
@@ -287,59 +284,79 @@ async function Explorer({ searchParams }: Pick<PageProps<"/precios">, "searchPar
   );
 }
 
-function PriceRow({ row: r, houseId, lang, showTrend }: { row: LatestPriceRow; houseId: number; lang: Lang; showTrend: boolean }) {
-  // Variación del mínimo actual frente a la mediana de 7 días (solo si es apreciable).
-  const pct = r.discount === null ? null : Math.round(-r.discount * 100);
-  const showPct = pct !== null && Math.abs(pct) >= 5;
+/** Pulsar una cabecera ya activa invierte el orden. */
+const TOGGLE: Partial<Record<PriceSort, PriceSort>> = { sold: "sold_asc", sold_asc: "sold", price_asc: "price_desc", price_desc: "price_asc" };
+
+function PriceTable({
+  rows,
+  houseId,
+  lang,
+  sort,
+  sortHref,
+  sparks,
+}: {
+  rows: LatestPriceRow[];
+  houseId: number;
+  lang: Lang;
+  sort: PriceSort;
+  sortHref: (s: PriceSort) => string;
+  sparks: Map<number, number[]>;
+}) {
+  const col = (label: string, sorts: PriceSort[], title: string, ascSort?: PriceSort): Column => {
+    const active = sorts.includes(sort);
+    const target = active ? (TOGGLE[sort] ?? sort) : sorts[0];
+    return { label, sortHref: sortHref(target), active, dir: active && sort === ascSort ? "asc" : "desc", title };
+  };
+  const columns: Column[] = [
+    col("Vendidos/día", ["sold", "sold_asc"], "Ventas estimadas al día (pulsa otra vez para invertir)", "sold_asc"),
+    col("En venta", ["stock"], "Unidades en venta ahora"),
+    { label: "Normal", title: "Precio normal: mediana de 7 días" },
+    col("Frente a normal", ["deals"], "Cuánto se aleja el más barato del precio normal (los más rebajados primero)"),
+  ];
+  const primary = col("Más barato", ["price_asc", "price_desc"], "Precio por unidad más barato ahora (pulsa otra vez para invertir)", "price_asc");
+  const showTrend = sort === "rising" || sort === "falling";
 
   return (
-    <Link href={`/item/${r.item_id}?house=${houseId}`} className="row flex items-center justify-between gap-3 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <ItemIcon src={r.icon_url} quality={r.quality} />
-        <div className="min-w-0">
-          <p className={`truncate font-medium q-${r.quality ?? "COMMON"}`}>{pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-            {r.activity && <span className={`badge ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>}
-            {r.real_min !== null && (
-              <span className="badge border-bad/50 text-bad">
-                cebo · {r.bait_units} {r.bait_units === 1 ? "ud" : "uds"}
-              </span>
-            )}
-            {r.sold_per_day !== null ? (
-              <span>
-                <span className="font-mono text-fg tabular-nums">≈{r.sold_per_day.toLocaleString("es-ES")}</span> vendidos/día
-              </span>
-            ) : (
-              <span>ventas: sin datos</span>
-            )}
-            <span className="hidden sm:inline">· {r.qty.toLocaleString("es-ES")} en venta</span>
-            {showTrend && r.trend !== null && (
-              <span className={r.trend >= 0 ? "text-bad" : "text-good"}>
-                · semana {r.trend >= 0 ? "+" : "−"}
-                {Math.abs(Math.round(r.trend * 100))}%
-              </span>
-            )}
-          </p>
-        </div>
-      </div>
-      <div
-        className="shrink-0 text-right text-sm"
-        title={`Más barato ahora: ${formatMoney(r.min_buyout)} por unidad${r.market_7d !== null ? ` · precio normal (mediana 7 días): ${formatMoney(r.market_7d)}` : ""}`}
-      >
-        <Money value={r.min_buyout} className="text-[15px] font-semibold" />
-        {r.real_min !== null && (
-          <p className="text-xs text-muted">
-            real <Money value={r.real_min} />
-          </p>
-        )}
-        <p className="mt-0.5 flex items-center justify-end gap-1.5 text-xs text-muted">
-          {showPct && (
-            <PriceDelta pct={pct!} />
-          )}
-          <span className="hidden sm:inline">{r.market_7d !== null ? "normal" : "mercado"}</span>
-          <Money value={r.market_7d ?? r.p15_market} className="opacity-80" />
-        </p>
-      </div>
-    </Link>
+    <ItemTable columns={columns} primary={primary}>
+      {rows.map((r) => {
+        const pct = r.discount === null ? null : Math.round(-r.discount * 100);
+        const delta = pct !== null && Math.abs(pct) >= 5 ? <PriceDelta pct={pct} /> : null;
+        return (
+          <ItemTableRow
+            key={r.item_id}
+            href={`/item/${r.item_id}?house=${houseId}`}
+            icon={r.icon_url}
+            quality={r.quality}
+            name={pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}
+            tags={
+              <>
+                <Sparkline values={sparks.get(r.item_id)} />
+                {r.activity && <span className={`badge ${ACTIVITY_CLASS[r.activity]}`}>{ACTIVITY_LABEL[r.activity]}</span>}
+                {r.real_min !== null && (
+                  <span className="badge border-bad/50 text-bad" title="Unidades sueltas muy baratas para que los demás rebajen: publica por debajo del precio real">
+                    cebo · real {formatMoney(r.real_min)}
+                  </span>
+                )}
+                {showTrend && r.trend !== null && (
+                  <span className={r.trend >= 0 ? "text-bad" : "text-good"}>
+                    semana {r.trend >= 0 ? "▲ +" : "▼ −"}
+                    {Math.abs(Math.round(r.trend * 100))}%
+                  </span>
+                )}
+              </>
+            }
+            columns={columns}
+            cells={[
+              { value: r.sold_per_day === null ? "—" : `≈${r.sold_per_day.toLocaleString("es-ES")}`, mobile: true },
+              { value: r.qty.toLocaleString("es-ES") },
+              { value: <Money value={r.market_7d ?? r.p15_market} />, mobile: true },
+              { value: delta ?? <span className="text-muted">—</span> },
+            ]}
+            primary={<Money value={r.min_buyout} className="font-semibold" />}
+            primarySub={delta}
+          />
+        );
+      })}
+    </ItemTable>
   );
 }

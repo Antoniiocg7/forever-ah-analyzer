@@ -11,6 +11,8 @@ export type Column = {
   /** Enlace que ordena por esta columna (si se puede). */
   sortHref?: string;
   active?: boolean;
+  /** Sentido del orden activo (por defecto, de mayor a menor). */
+  dir?: "asc" | "desc";
   title?: string;
 };
 
@@ -54,7 +56,7 @@ function HeaderCell({ col }: { col: Column }) {
   return (
     <Link href={col.sortHref} scroll={false} className={`${cls} underline-offset-2 hover:text-fg hover:underline`} title={col.title ?? `Ordenar por ${col.label.toLowerCase()}`} aria-current={col.active ? "true" : undefined}>
       {col.label}
-      {col.active && <span aria-hidden> ↓</span>}
+      {col.active && <span aria-hidden> {col.dir === "asc" ? "↑" : "↓"}</span>}
     </Link>
   );
 }
@@ -69,6 +71,7 @@ export function ItemTableRow({
   cells,
   primary,
   primarySub,
+  rank,
 }: {
   href: string;
   icon: string | null | undefined;
@@ -80,6 +83,8 @@ export function ItemTableRow({
   primary: ReactNode;
   /** Solo en el móvil, bajo la cifra principal (en escritorio ya están las columnas). */
   primarySub?: ReactNode;
+  /** Puesto en un ranking (se ve delante del icono). */
+  rank?: number;
 }) {
   const q = quality ?? "COMMON";
   const mobileCells = cells.map((c, i) => ({ ...c, label: columns[i]?.label })).filter((c) => c.mobile);
@@ -87,6 +92,11 @@ export function ItemTableRow({
     <li>
       <Link href={href} className="row block px-4 py-3 sm:grid sm:items-center sm:gap-4" style={{ gridTemplateColumns: template(columns.length) }}>
         <div className="flex min-w-0 items-center gap-3">
+          {rank !== undefined && (
+            <span className={`w-7 shrink-0 text-right font-mono text-sm tabular-nums ${rank <= 3 ? "font-semibold text-gold" : "text-muted"}`} aria-label={`Puesto ${rank}`}>
+              {rank}
+            </span>
+          )}
           <ItemIcon src={icon} quality={q} />
           <div className="min-w-0 flex-1">
             <p className={`line-clamp-2 leading-snug font-medium q-${q}`}>{name}</p>
