@@ -14,6 +14,12 @@ export { chunks, must };
 const CHUNK = 1000;
 const MAX_NEW_ITEMS_PER_RUN = 3000;
 const MAX_ICONS_PER_RUN = 2000;
+/**
+ * Fichas ya guardadas que se vuelven a pedir en cada ejecución, de la más antigua a la más nueva.
+ * Blizzard cambia a veces datos como el precio de vendedor (p. ej. Essence of Anarchy pasó de 2g 50s
+ * a 50s el 7-12); con ~8.500 fichas, 200 por hora las renueva todas en menos de dos días.
+ */
+const MAX_REFRESH_PER_RUN = 200;
 
 export async function logError(db: SupabaseClient, houseId: number | null, stage: string, err: unknown) {
   const message = err instanceof Error ? err.message : String(err);
@@ -261,8 +267,10 @@ const itemRow = (id: number, item: ItemData, source: "blizzard" | "classic") => 
 /**
  * Consulta los objetos indicados y los guarda. Primero static-forever; si da 404, el catálogo de
  * Classic Era. `source`: 'blizzard' (Forever), 'classic', o 'none' (no está en ninguno).
+ * Con `refresh`, un objeto que ya no aparece en ningún catálogo conserva lo que tenía (solo se
+ * actualiza la fecha, para que no vuelva a la cabeza de la cola).
  */
-export async function fetchItems(db: SupabaseClient, blizzard: BlizzardClient, ids: number[]): Promise<number> {
+export async function fetchItems(db: SupabaseClient, blizzard: BlizzardClient, ids: number[], opts: { refresh?: boolean } = {}): Promise<number> {
   let done = 0;
   for (const batch of chunks(ids, 10)) {
     const rows = await Promise.all(
@@ -272,7 +280,7 @@ export async function fetchItems(db: SupabaseClient, blizzard: BlizzardClient, i
           if (forever) return itemRow(id, forever, "blizzard");
           const classic = await blizzard.item(id, "classic");
           if (classic) return itemRow(id, classic, "classic");
-          return { id, source: "none" };
+          return opts.refresh ? { id, updated_at: new Date().toISOString() } : { id, source: "none" };
         } catch {
           return null; // error de red: se reintenta en la próxima ejecución
         }
@@ -280,13 +288,24 @@ export async function fetchItems(db: SupabaseClient, blizzard: BlizzardClient, i
     );
     const valid = rows.filter((r) => r !== null);
     // Upserts separados: PostgREST exige las mismas columnas en todas las filas de un lote.
-    const found = valid.filter((r) => r.source !== "none");
-    const none = valid.filter((r) => r.source === "none");
+    const found = valid.filter((r) => "name_en" in r);
+    const none = valid.filter((r) => !("name_en" in r));
     if (found.length) await must(db.from("items").upsert(found));
     if (none.length) await must(db.from("items").upsert(none));
     done += valid.length;
   }
   return done;
+}
+
+/** Vuelve a pedir las `limit` fichas guardadas hace más tiempo (precio de vendedor, nombre, calidad…). */
+export async function refreshStaleItems(db: SupabaseClient, blizzard: BlizzardClient, limit: number): Promise<number> {
+  const rows = await must(db.from("items").select("id").in("source", ["blizzard", "classic"]).order("updated_at", { ascending: true }).limit(limit));
+  return fetchItems(
+    db,
+    blizzard,
+    (rows ?? []).map((r) => r.id as number),
+    { refresh: true },
+  );
 }
 
 /** Guarda los objetos que aún no están en `items` (o que solo se probaron en static-forever). */
@@ -341,10 +360,11 @@ export async function enrichItems(db: SupabaseClient, blizzard: BlizzardClient, 
     }
     const named = unnamed.size ? await storeItems(db, blizzard, [...unnamed], MAX_NEW_ITEMS_PER_RUN) : 0;
     const icons = await fetchIcons(db, blizzard, MAX_ICONS_PER_RUN);
-    return { named, icons };
+    const refreshed = await refreshStaleItems(db, blizzard, MAX_REFRESH_PER_RUN);
+    return { named, icons, refreshed };
   } catch (err) {
     await logError(db, null, "items", err);
-    return { named: 0, icons: 0 };
+    return { named: 0, icons: 0, refreshed: 0 };
   }
 }
 
