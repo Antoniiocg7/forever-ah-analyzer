@@ -3,13 +3,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Hint } from "@/components/Hint";
 import { HouseTabs } from "@/components/HouseTabs";
-import { ItemIcon } from "@/components/ItemIcon";
 import { Money } from "@/components/Money";
 import { Loading, NoHousesNotice, SetupNotice } from "@/components/notices";
 import { PageIntro } from "@/components/PageIntro";
 import { isConfigured } from "@/lib/env";
 import { pick, type Lang } from "@/lib/lang";
 import { nameLang } from "@/lib/lang-server";
+import { ItemTable, ItemTableRow, type Column } from "@/components/ItemTable";
 import { ITEM_CLASSES, itemClassNames, PAGE_SIZE, SELLER_SORTS, topSellers, trackedHouses, type SellerSort } from "@/lib/queries";
 import type { LatestPriceRow } from "@/lib/supabase";
 
@@ -126,13 +126,7 @@ async function Ranking({ searchParams }: Pick<PageProps<"/vendidos">, "searchPar
               </Hint>
             </span>
           </div>
-          <ol className="list" start={page * PAGE_SIZE + 1}>
-            {rows.map((r, i) => (
-              <li key={r.item_id}>
-                <SellerRow row={r} rank={page * PAGE_SIZE + i + 1} houseId={house.id} lang={lang} byGold={sort === "gold"} />
-              </li>
-            ))}
-          </ol>
+          <SellerTable rows={rows} firstRank={page * PAGE_SIZE + 1} houseId={house.id} lang={lang} sort={sort} sortHref={(o) => href({ orden: o === "gold" ? "oro" : null })} />
           <div className="flex justify-between gap-2 pt-1 text-sm">
             {page > 0 ? (
               <Link href={href({ pagina: page - 1 || null })} className="btn-ghost">
@@ -159,64 +153,57 @@ async function Ranking({ searchParams }: Pick<PageProps<"/vendidos">, "searchPar
 
 const units = (n: number) => Math.round(n).toLocaleString("es-ES");
 
-function SellerRow({ row: r, rank, houseId, lang, byGold }: { row: LatestPriceRow; rank: number; houseId: number; lang: Lang; byGold: boolean }) {
-  const sold = r.sold_per_day ?? 0;
-  const price = r.market_7d ?? r.p15_market;
-  const goldPerDay = r.gold_per_day ?? (price !== null ? Math.round(sold * price) : null);
-  const tag = r.sold_source === "24h" && <span className="ml-1 text-xs font-normal text-faint">(24 h)</span>;
-  const rotation = r.qty > 0 ? Math.round((sold / r.qty) * 100) : null;
-
+function SellerTable({
+  rows,
+  firstRank,
+  houseId,
+  lang,
+  sort,
+  sortHref,
+}: {
+  rows: LatestPriceRow[];
+  firstRank: number;
+  houseId: number;
+  lang: Lang;
+  sort: SellerSort;
+  sortHref: (s: SellerSort) => string;
+}) {
+  const columns: Column[] = [
+    { label: "Oro/día", sortHref: sortHref("gold"), active: sort === "gold", title: "Unidades al día × precio normal (estimación)" },
+    { label: "En venta", title: "Unidades publicadas ahora" },
+    { label: "Rotación", title: "Vendidos al día frente a lo que hay en venta: 100% = cada día se vende tanto como hay publicado" },
+    { label: "Precio", title: "Precio normal (mediana de 7 días)" },
+  ];
+  const primary: Column = { label: "Vendidos/día", sortHref: sortHref("units"), active: sort === "units", title: "Unidades vendidas al día (estimación)" };
   return (
-    <Link href={`/item/${r.item_id}?house=${houseId}`} className="row flex items-center justify-between gap-3 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <span
-          className={`w-7 shrink-0 text-right font-mono text-sm tabular-nums ${rank <= 3 ? "font-semibold text-gold" : "text-faint"}`}
-          aria-label={`Puesto ${rank}`}
-        >
-          {rank}
-        </span>
-        <ItemIcon src={r.icon_url} quality={r.quality} />
-        <div className="min-w-0">
-          <p className={`truncate font-medium q-${r.quality ?? "COMMON"}`}>{pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}</p>
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-            {byGold ? (
-              <span>
-                <span className="font-mono text-fg tabular-nums">{units(sold)}</span> vendidos/día
-              </span>
-            ) : (
-              goldPerDay !== null && (
-                <span>
-                  <Money value={goldPerDay} /> al día
-                </span>
-              )
-            )}
-            <span className="hidden sm:inline">· {r.qty.toLocaleString("es-ES")} en venta</span>
-            {rotation !== null && <span>· rotación {rotation.toLocaleString("es-ES")}%</span>}
-          </p>
-        </div>
-      </div>
-      <div className="shrink-0 text-right">
-        {byGold && goldPerDay !== null ? (
-          <>
-            <p className="text-[15px] font-semibold">
-              <Money value={goldPerDay} />
-              {tag}
-            </p>
-            <p className="text-xs text-muted">oro/día</p>
-          </>
-        ) : (
-          <>
-            <p className="font-mono text-[15px] font-semibold tabular-nums">
-              {units(sold)}
-              {tag}
-            </p>
-            <p className="text-xs text-muted">vendidos/día</p>
-          </>
-        )}
-        <p className="mt-0.5 text-xs text-muted">
-          a <Money value={price ?? r.min_buyout} />
-        </p>
-      </div>
-    </Link>
+    <ItemTable columns={columns} primary={primary}>
+      {rows.map((r, i) => {
+        const sold = r.sold_per_day ?? 0;
+        const price = r.market_7d ?? r.p15_market;
+        const goldPerDay = r.gold_per_day ?? (price !== null ? Math.round(sold * price) : null);
+        const rotation = r.qty > 0 ? Math.round((sold / r.qty) * 100) : null;
+        const short = r.sold_source === "24h";
+        return (
+          <ItemTableRow
+            key={r.item_id}
+            rank={firstRank + i}
+            href={`/item/${r.item_id}?house=${houseId}`}
+            icon={r.icon_url}
+            quality={r.quality}
+            name={pick(r.name_en, r.name_es, lang) ?? `Objeto #${r.item_id}`}
+            tags={short ? <span title="Aún no hay una semana de datos: se usan las últimas 24 h">datos de 24 h</span> : undefined}
+            columns={columns}
+            cells={[
+              { value: <Money value={goldPerDay} />, mobile: true },
+              { value: r.qty.toLocaleString("es-ES") },
+              { value: rotation === null ? "—" : `${rotation.toLocaleString("es-ES")}%`, mobile: true },
+              { value: <Money value={price ?? r.min_buyout} /> },
+            ]}
+            primary={<span className="font-semibold">{units(sold)}</span>}
+            primarySub={<>a <Money value={price ?? r.min_buyout} /></>}
+          />
+        );
+      })}
+    </ItemTable>
   );
 }
