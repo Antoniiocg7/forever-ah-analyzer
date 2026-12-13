@@ -16,7 +16,9 @@ import { adminTokenRequired } from "@/lib/admin";
 import { formatMoney } from "@/lib/money";
 import { supabaseAdmin } from "@/lib/supabase";
 import { addWatch, removeWatch } from "@/app/alerts/actions";
-import { recipesForItem, type RecipeLink } from "@/lib/professions/queries";
+import { economySettings, marketData, recipesForItem, toRecipeInput, type RecipeLink } from "@/lib/professions/queries";
+import { cachedRecipesFor } from "@/lib/professions/cached";
+import { craftEconomics } from "@/lib/professions/craft";
 import { hoursSince, resetHistory } from "@/lib/deals-queries";
 import { SLOTS } from "@/lib/wishlist";
 import { wishFor } from "@/lib/wishlist-queries";
@@ -60,6 +62,7 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
   ]);
   // Ni ficha ni precios: es un ID que no conocemos, no un objeto sin subastas.
   if (!item && !latest && hourly.length === 0 && daily.length === 0) notFound();
+  const craftCosts = await craftCostFor(recipes.makes, house);
   const isGear = item?.class === "Armor" || item?.class === "Weapon";
   const typeName = (en: string | null | undefined) => (en ? (lang === "es" ? (classNames.get(en) ?? en) : en) : null);
 
@@ -68,6 +71,7 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
   const soldPerDay =
     latest?.sold_per_day ?? (soldDays.length ? Math.round(soldDays.reduce((s, d) => s + (d.sold ?? 0), 0) / soldDays.length) : null);
 
+  const bestCraft = [...craftCosts.values()].filter((c) => c.unit !== null).sort((a, b) => a.unit! - b.unit!)[0] as { unit: number } | undefined;
   const listAt = latest ? Math.max(1, (latest.real_min ?? latest.min_buyout) - 1) : null;
   const pct = latest?.discount != null ? Math.round(-latest.discount * 100) : null;
   const stats: { label: string; value: ReactNode; hint: string; wide?: boolean }[] = [
@@ -181,6 +185,27 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
             {latest?.real_min != null && <span className="badge mt-1 border-bad/50 text-bad">hay un cebo de {latest.bait_units} ud</span>}
           </div>
         </div>
+        {(soldPerDay !== null || bestCraft) && (
+          <p className="flex flex-wrap gap-x-3 gap-y-1 border-t border-gold/15 pt-3 text-sm text-muted">
+            {soldPerDay !== null && (
+              <span>
+                Se venden <b className="font-mono text-fg">≈{soldPerDay.toLocaleString("es-ES")}</b> al día
+              </span>
+            )}
+            {bestCraft && (
+              <span>
+                Fabricarlo cuesta <Money value={bestCraft.unit} className="text-fg" />
+                /ud
+                {latest?.min_buyout != null && (
+                  <b className={bestCraft.unit < latest.min_buyout ? "text-good" : "text-bad"}>
+                    {" "}
+                    ({bestCraft.unit < latest.min_buyout ? "▼ más barato" : "▲ más caro"} que comprarlo)
+                  </b>
+                )}
+              </span>
+            )}
+          </p>
+        )}
       </section>
 
       <HouseTabs houses={houses} current={house.id} hrefFor={(h) => `/item/${itemId}?house=${h}`} />
@@ -220,6 +245,8 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
       <PriceChart hourly={hourly} daily={daily} />
       <BestTime profile={timeProfile(hourly, daily)} />
 
+      <RecipeList title="Recetas que lo fabrican" recipes={recipes.makes} houseId={house.id} lang={lang} costs={craftCosts} />
+      <RecipeList title="Recetas que lo usan como material" recipes={recipes.uses} houseId={house.id} lang={lang} showQty />
       {wish ? (
         <section className="card flex items-center justify-between gap-3 text-sm">
           <span>
@@ -249,8 +276,6 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
 
       <WatchForm itemId={itemId} back={`/item/${itemId}?house=${house.id}`} msg={typeof sp.msg === "string" ? sp.msg : undefined} current={latest?.min_buyout ?? null} />
 
-      <RecipeList title="Recetas que lo fabrican" recipes={recipes.makes} houseId={house.id} lang={lang} />
-      <RecipeList title="Recetas que lo usan como material" recipes={recipes.uses} houseId={house.id} lang={lang} showQty />
 
       <p className="text-xs text-muted">
         “Mercado” es la media del 15% de unidades más baratas. Las ventas son una estimación por diferencia entre snapshots: la
@@ -260,31 +285,86 @@ async function ItemView({ params, searchParams }: PageProps<"/item/[id]">) {
   );
 }
 
-function RecipeList({ title, recipes, houseId, lang, showQty }: { title: string; recipes: RecipeLink[]; houseId: number; lang: Lang; showQty?: boolean }) {
+const RECIPES_SHOWN = 8;
+
+function RecipeList({
+  title,
+  recipes,
+  houseId,
+  lang,
+  showQty,
+  costs,
+}: {
+  title: string;
+  recipes: RecipeLink[];
+  houseId: number;
+  lang: Lang;
+  showQty?: boolean;
+  costs?: Map<number, { unit: number | null }>;
+}) {
   if (recipes.length === 0) return null;
+  const head = recipes.slice(0, RECIPES_SHOWN);
+  const rest = recipes.slice(RECIPES_SHOWN);
+  const items = (list: RecipeLink[]) =>
+    list.map((r) => (
+      <li key={r.id}>
+        <Link href={`/professions/${r.slug}?house=${houseId}&q=${encodeURIComponent(r.name)}`} className="flex items-center justify-between gap-3 px-4 py-2.5 row">
+          <span className="min-w-0 truncate">
+            {showQty && r.qty ? <span className="text-muted">{r.qty} × en </span> : null}
+            {pick(r.name, r.nameEs, lang)}
+          </span>
+          <span className="shrink-0 text-right text-xs text-muted">
+            {costs?.get(r.id)?.unit != null && (
+              <span className="block font-mono text-sm text-fg">
+                coste <Money value={costs.get(r.id)!.unit} />
+                /ud
+              </span>
+            )}
+            {pick(r.profession, r.professionEs, lang)}
+          </span>
+        </Link>
+      </li>
+    ));
   return (
     <section className="space-y-2">
       <h2 className="text-sm font-medium text-muted">
         {title} <span className="font-normal">({recipes.length})</span>
       </h2>
-      <ul className="list text-sm">
-        {recipes.map((r) => (
-          <li key={r.id}>
-            <Link
-              href={`/professions/${r.slug}?house=${houseId}&q=${encodeURIComponent(r.name)}`}
-              className="flex items-center justify-between gap-3 px-4 py-2.5 row"
-            >
-              <span className="min-w-0 truncate">
-                {showQty && r.qty ? <span className="text-muted">{r.qty} × en </span> : null}
-                {pick(r.name, r.nameEs, lang)}
-              </span>
-              <span className="shrink-0 text-xs text-muted">{pick(r.profession, r.professionEs, lang)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <ul className="list text-sm">{items(head)}</ul>
+      {rest.length > 0 && (
+        <details className="group">
+          <summary className="cursor-pointer px-1 py-1 text-sm text-gold">
+            <span className="group-open:hidden">Ver las {rest.length} restantes</span>
+            <span className="hidden group-open:inline">Ocultar</span>
+          </summary>
+          <ul className="list mt-2 text-sm">{items(rest)}</ul>
+        </details>
+      )}
     </section>
   );
+}
+
+/**
+ * Coste por unidad de cada receta que fabrica el objeto, con los materiales al mejor precio entre subasta
+ * y vendedor (el mismo craftEconomics de Profesiones; sin fabricar los materiales intermedios).
+ */
+async function craftCostFor(makes: RecipeLink[], house: { id: number; faction: string }) {
+  const out = new Map<number, { unit: number | null }>();
+  if (makes.length === 0) return out;
+  const wanted = new Set(makes.map((r) => r.id));
+  const recipes = (await cachedRecipesFor([...new Set(makes.map((r) => r.slug))])).filter((r) => wanted.has(r.id));
+  const ids = new Set<number>();
+  for (const r of recipes) {
+    if (r.yields_item !== null) ids.add(r.yields_item);
+    for (const g of r.recipe_reagents) ids.add(g.item_id);
+  }
+  const [{ markets }, settings] = await Promise.all([marketData(house.id, [...ids]), economySettings(house.faction, null)]);
+  for (const r of recipes) {
+    const calc = craftEconomics(toRecipeInput(r), markets, new Map(), settings.cut);
+    const qty = Number(r.yields_qty) || 1;
+    out.set(r.id, { unit: calc.cost === null ? null : Math.round(calc.cost / qty) });
+  }
+  return out;
 }
 
 const WATCH_MSG: Record<string, { text: string; ok: boolean }> = {
@@ -301,8 +381,8 @@ async function WatchForm({ itemId, back, msg, current }: { itemId: number; back:
   const needToken = adminTokenRequired();
   const m = msg ? WATCH_MSG[msg] : undefined;
   return (
-    <section className="card space-y-2 text-sm">
-      <h2 className="font-medium">Avísame por Telegram</h2>
+    <details className="card space-y-2 text-sm" open={Boolean(data || m)}>
+      <summary className="cursor-pointer font-medium">🔔 Avísame por Telegram{data ? ` (${data.direction === "below" ? "si baja de" : "si sube de"} ${formatMoney(Number(data.target_price))})` : ""}</summary>
       <p className="text-xs text-muted">Te llega un mensaje al móvil cuando el más barato baje (o suba) del precio que pongas. Se revisa cada hora.</p>
       {m && <p className={m.ok ? "text-good" : "text-bad"}>{m.text}</p>}
       {data && (
@@ -337,6 +417,6 @@ async function WatchForm({ itemId, back, msg, current }: { itemId: number; back:
       <Link href="/alerts" className="inline-block text-xs text-gold underline">
         Ver todas las alertas
       </Link>
-    </section>
+    </details>
   );
 }
