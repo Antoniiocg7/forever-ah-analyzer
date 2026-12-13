@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "../supabase";
 import type { DepositSettings, Market, RecipeInput } from "./craft";
 import { DEFAULT_CHANCES, DEFAULT_OFFSETS, type Chances, type ColorOffsets } from "./leveling";
+import { RESTOCK_DEFAULTS, type RestockSettings } from "./restock";
 
 const PAGE = 1000;
 
@@ -196,5 +197,22 @@ export async function recipesForItem(itemId: number): Promise<{ makes: RecipeLin
       .filter((u) => u.recipes)
       .map((u) => toLink(u.recipes!, u.qty))
       .sort((a, b) => a.profession.localeCompare(b.profession) || a.name.localeCompare(b.name)),
+  };
+}
+
+/** Supuestos de la lista de reposición (settings.restock), con los valores por defecto si faltan. */
+export async function restockSettings(): Promise<RestockSettings> {
+  const rows = unwrap<{ value: unknown }[]>(await supabaseAdmin().from("settings").select("value").eq("key", "restock"));
+  const v = (rows[0]?.value ?? {}) as Record<string, unknown>;
+  const num = (k: string, d: number) => (typeof v[k] === "number" ? (v[k] as number) : d);
+  const d = RESTOCK_DEFAULTS;
+  return {
+    sellDays: num("sell_days", d.sellDays),
+    share: num("share", d.share),
+    minMargin: num("min_margin", d.minMargin),
+    craftSeconds: num("craft_seconds", d.craftSeconds),
+    postSeconds: num("post_seconds", d.postSeconds),
+    buySeconds: num("buy_seconds", d.buySeconds),
+    maxMinutes: num("max_minutes", d.maxMinutes),
   };
 }

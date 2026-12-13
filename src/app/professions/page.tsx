@@ -23,9 +23,14 @@ export default function Page({ searchParams }: PageProps<"/professions">) {
           "Para subir de nivel, entra en la profesión y pulsa “Planificar subida”: te da la ruta más barata y la lista de la compra.",
         ]}
         actions={
-          <Link href="/transformar" className="btn-ghost text-sm">
-            ¿Transformar o vender? →
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/reponer" className="btn-ghost text-sm">
+              Qué fabricar hoy →
+            </Link>
+            <Link href="/transformar" className="btn-ghost text-sm">
+              ¿Transformar o vender? →
+            </Link>
+          </div>
         }
       />
       <Suspense fallback={<Loading />}>
