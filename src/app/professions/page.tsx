@@ -22,6 +22,11 @@ export default function Page({ searchParams }: PageProps<"/professions">) {
           "Entra en una profesión para ver sus recetas ordenadas por beneficio. Toca una receta para ver sus materiales y precios.",
           "Para subir de nivel, entra en la profesión y pulsa “Planificar subida”: te da la ruta más barata y la lista de la compra.",
         ]}
+        actions={
+          <Link href="/transformar" className="btn-ghost text-sm">
+            ¿Transformar o vender? →
+          </Link>
+        }
       />
       <Suspense fallback={<Loading />}>
         <Professions searchParams={searchParams} />

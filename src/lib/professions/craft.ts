@@ -110,6 +110,17 @@ export type CraftResult = {
   product: Market | null;
 };
 
+/**
+ * Precio al que publicar en la subasta (antes de la comisión): el menor entre el mínimo actual y la
+ * mediana de 7 días. Un cebo no marca el precio: se usa el primer precio con volumen. Usar el menor
+ * evita fiarse de un único listado caro.
+ */
+export function sellPrice(m: Market | null | undefined): number | null {
+  const currentMin = m?.realMin ?? m?.min;
+  const candidates = [currentMin, m?.market7d].filter((v): v is number => typeof v === "number" && v > 0);
+  return candidates.length ? Math.min(...candidates) : null;
+}
+
 export type DepositSettings = { deposit_min: number; pct: Record<string, number> };
 
 /**
@@ -137,10 +148,7 @@ export function craftEconomics(
   const cost = lines.length > 0 && lines.every((l) => l.total !== null) ? knownCost : null;
 
   const product = recipe.yieldsItem === null ? null : (markets.get(recipe.yieldsItem) ?? null);
-  // Un cebo no marca el precio al que vas a vender: se usa el primer precio con volumen.
-  const currentMin = product?.realMin ?? product?.min;
-  const candidates = [currentMin, product?.market7d].filter((v): v is number => typeof v === "number" && v > 0);
-  const sellUnit = candidates.length ? Math.min(...candidates) : null;
+  const sellUnit = sellPrice(product);
   const ahRevenue = sellUnit === null ? null : Math.round(sellUnit * (1 - ahCut) * recipe.yieldsQty);
   const vendorRevenue = product?.vendorSell ? Math.round(product.vendorSell * recipe.yieldsQty) : null;
 

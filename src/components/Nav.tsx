@@ -31,7 +31,7 @@ const LINKS = [
     href: "/professions",
     label: "Profesiones",
     hint: "Coste y beneficio de cada receta, y la forma más barata de subir de nivel",
-    match: (p: string) => p.startsWith("/professions"),
+    match: (p: string) => p.startsWith("/professions") || p.startsWith("/transformar"),
     icon: "M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z",
   },
   {
