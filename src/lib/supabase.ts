@@ -66,4 +66,6 @@ export type LatestPriceRow = {
   /** Cebo: unidades sueltas muy baratas delante del mercado real, y el primer precio real. */
   bait_units: number | null;
   real_min: number | null;
+  /** Oro que mueve al día: vendidos/día × precio normal (estimación). */
+  gold_per_day: number | null;
 };

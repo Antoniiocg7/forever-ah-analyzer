@@ -60,8 +60,12 @@ async function dealsMinMarket(): Promise<number> {
 }
 
 /** Lista de precios de una casa con búsqueda, filtros y orden. Devuelve una página de PAGE_SIZE + 1 (para saber si hay más). */
-/** Ranking de los objetos más vendidos (unidades al día, estimadas) en una casa, opcionalmente de un tipo. */
-export async function topSellers(houseId: number, f: { cls?: string; page?: number } = {}): Promise<LatestPriceRow[]> {
+/** Orden del ranking de más vendidos. */
+export const SELLER_SORTS = { units: "Unidades al día", gold: "Oro al día" } as const;
+export type SellerSort = keyof typeof SELLER_SORTS;
+
+/** Ranking de los objetos más vendidos (por unidades u oro al día, estimados) en una casa, opcionalmente de un tipo. */
+export async function topSellers(houseId: number, f: { cls?: string; page?: number; sort?: SellerSort } = {}): Promise<LatestPriceRow[]> {
   let query = supabaseAdmin()
     .from("latest_item_prices")
     .select("*")
@@ -71,7 +75,7 @@ export async function topSellers(houseId: number, f: { cls?: string; page?: numb
   const from = Math.max(0, (f.page ?? 0) * PAGE_SIZE);
   return unwrap(
     await query
-      .order("sold_per_day", { ascending: false })
+      .order(f.sort === "gold" ? "gold_per_day" : "sold_per_day", { ascending: false, nullsFirst: false })
       .order("item_id", { ascending: true })
       .range(from, from + PAGE_SIZE),
   );
